@@ -53,9 +53,12 @@ function saveWav(name) {
   buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
   buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(44100, 24); buf.writeUInt32LE(88200, 28);
   buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
-  let peak = 0;
-  for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, audio[i])); peak = Math.max(peak, Math.abs(v)); buf.writeInt16LE(Math.round(v * 32000), 44 + i * 2); }
-  fs.writeFileSync(path.join(shotsDir, name + '.wav'), buf); console.log('wav', name, (n / 44100).toFixed(2) + 's', 'peak', peak.toFixed(3));
+  let peak = 0, mean = 0, ss = 0;
+  for (let i = 0; i < n; i++) mean += audio[i]; mean /= Math.max(1, n);
+  for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, audio[i])); peak = Math.max(peak, Math.abs(v)); ss += (audio[i] - mean) ** 2; buf.writeInt16LE(Math.round(v * 32000), 44 + i * 2); }
+  const rms = Math.sqrt(ss / Math.max(1, n));
+  fs.writeFileSync(path.join(shotsDir, name + '.wav'), buf); console.log('wav', name, (n / 44100).toFixed(2) + 's', 'peak', peak.toFixed(3), 'rms(AC)', rms.toFixed(4), 'dBFS', (20 * Math.log10(rms + 1e-9)).toFixed(1));
+  module.exports.lastRms = rms;
   audio.length = 0;
 }
 function until(cond, max = 3000, p1 = [], p2 = []) { for (let i = 0; i < max; i++) { if (cond()) return true; run(1, p1, p2); } console.log('TIMEOUT waiting at frame', frame, 'gstate', mem()[0x301]); return false; }

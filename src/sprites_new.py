@@ -232,31 +232,35 @@ def make_head(style, view, wind=0):
                 if res[y, x] == 0: res[y, x] = 1
     return res
 
+LEGS = ["...KKKKKKKKKK...",   # shorts (black) to mid-thigh
+        "...KKKK..KKKK...",   # shorts split: two legs
+        "...KSSK..KSSK...",   # knees
+        "...KSSK..KSSK...",   # shins
+        "...KJJK..KJJK...",   # socks (kit colour)
+        "..KKKKK..KKKKK.."]   # cleats
 BODY = {
-'stand': ["...KKJJJJJJKK...","..KJJJJJJJJJJK..",".KSKJJJJJJJJKSK.",".KSKJJJJJJJJKSK.",
-          "..KKKKKKKKKKKK..","....KSSKKSSK....","....KSSKKSSK....","...KKKKK.KKKKK.."],
-'run1':  ["...KKJJJJJJKK...","..KJJJJJJJJJJK..",".KSKJJJJJJJJKKK.",".KKKJJJJJJJJKSK.",
-          "..KKKKKKKKKKKK..","...KSSSK..KSSK..","..KKKKK...KSSK..","..........KKKK.."],
-'run2':  ["...KKJJJJJJKK...","..KJJJJJJJJJJK..",".KKKJJJJJJJJKSK.",".KSKJJJJJJJJKKK.",
-          "..KKKKKKKKKKKK..","..KSSK..KSSSK...","..KSSK...KKKKK..","..KKKK.........."],
-'sstand':[".....KKJJJJK....","....KJJJJJJJK...","....KJJSSJJJK...","....KJJSSJJJK...",
-          "....KKKKKKKKK...",".....KSSKSSK....",".....KSSKSSK....","....KKKKKKKK...."],
-'srun1': [".....KKJJJJK....","....KJJJJJJJK...","..KSSJJJJJJJK...","..KKKKJJJJJJK...",
-          "....KKKKKKKKK...","...KSSK..KSSK...","..KSSK....KSSK..","..KKKK....KKKK.."],
-'srun2': [".....KKJJJJK....","....KJJJJJJJK...","....KJJJJJJSSK..","....KJJJJJJKKK..",
-          "....KKKKKKKKK...",".....KSSSSSK....","....KSSKKSSK....","....KKKK.KKKK..."],
-'kick':  [".....KKJJJJK....","....KJJJJJJJK...","....KJJJJJJJSSK.","....KJJJJJJJKKK.",
-          "..KKKKKKKKKKK...","KKSSSSSKKSSK....","KKKKKKK..KSSK...",".........KKKK..."],
-'slide': ["................","................","........KKJJJJK.",".......KJJJJJJJK",
-          "..KKKKKKKJJJJJJK","KKSSSSSSKKKKKKK.","KKKKKKKKKSSSK...",".........KKK...."],
-'fall':  ["................","................","................","..KK......KKKK..",
-          ".KSSKKKKKKJJJJK.","..KSSKJJJJJJJJK.","...KKKJJJJJJJK..",".....KKKKKKKK..."],
-'sit':   [".....KKJJJJK....","....KJJJJJJJK...","....KJJSSJJJK...","....KJJJJJJJK...",
-          "...KKKKKKKKKK...","..KSSSSSSKKK....","..KSSKKKK.......","..KKK..........."],
-'celeb': ["KSK.KJJJJJJK.KSK","KSKKJJJJJJJJKKSK",".KKJJJJJJJJJJKK.","...KJJJJJJJJK...",
-          "...KKKKKKKKKK...","....KSSKKSSK....","....KSSKKSSK....","...KKKKK.KKKKK.."],
-'dive':  ["................","................","................","KK..KKKKKKK.....",
-          "SSKKJJJJJJJKKKK.","KKKJJJJJJJJKSSSK","...KKKKKKKKKKKKK","................"],
+'stand': ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KSKJJJJJJJJKSK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK.."] + LEGS,
+'run1':  ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KSKJJJJJJJJKKK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK..",
+          "...KKKKKKKKKK...","...KKKK..KKKK...","...KSSK..KSSK...","...KSSK..KJJK...","...KJJK..KKKKK..","..KKKKK........."],
+'run2':  ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KKKJJJJJJJJKSK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK..",
+          "...KKKKKKKKKK...","...KKKK..KKKK...","...KSSK..KSSK...","...KJJK..KSSK...","..KKKKK..KJJK...",".........KKKKK.."],
+'sstand':[".....KKJJJK.....","....KJJJJJJK....","....KJSSJJJK....","....KJSSJJJK....","....KJJJJJJK....",
+          "....KKKKKKKK....","....KKK..KKK....","....KSK..KSK....","....KSK..KSK....","....KJK..KJK....","...KKKK.KKKK...."],
+'srun1': [".....KKJJJK.....","....KJJJJJJK....","...KSSJJJJJK....","...KKKJJJJJK....","....KJJJJJJK....",
+          "....KKKKKKKK....","...KKKK.KKKK....","..KSSK...KSSK...",".KSSK.....KSSK..",".KJJK.....KJJK..","KKKK.......KKK.."],
+'srun2': [".....KKJJJK.....","....KJJJJJJK....","....KJJJJJSSK...","....KJJJJJKKK...","....KJJJJJJK....",
+          "....KKKKKKKK....","....KKK..KKK....","...KSSK..KSK....","...KSK...KSSK...","..KJJK...KJJK...","..KKKK...KKKK..."],
+'kick':  [".....KKJJJK.....","....KJJJJJJK....","....KJJJJJJJSSK.","....KJJJJJJJKKK.","....KJJJJJJK....",
+          "....KKKKKKKK....","KKKKKKKK.KKK....","KJJKSSSK.KSK....","KKKKKKK..KSK....",".........KJK....","........KKKK...."],
+'slide': ["................","................","................","................","..........KKJJK.",".........KJJJJJK",
+          "...KKKKKKKKJJJJK","KKKSSSSSKKKKKKK.","KJJKKKKKKSSSK...","KKKK.....KJJK...","........KKKK...."],
+'fall':  ["................","................","................","................","................","..KK......KKKK..",
+          ".KJJK.....KJJJK.","..KSSKKKKKKJJJJK","...KSSKJJJJJJJK.","....KKKKKKKKKK..","................"],
+'sit':   [".....KKJJJK.....","....KJJJJJJK....","....KJSSJJJK....","....KJSSJJJK....","....KJJJJJJK....",
+          "...KKKKKKKKK....","..KSSSSKKKKK....","..KKKKSK........",".....KSK........",".....KJK........","....KKKK........"],
+'celeb': ["KSK.KKJJJJKK.KSK","KSKKJJJJJJJJKKSK",".KKJJJJJJJJJJKK.","...KJJJJJJJJK...","...KKJJJJJJKK..."] + LEGS,
+'dive':  ["................","................","................","................","KK..KKKKKKK.....",
+          "SSKKJJJJJJJKKKK.","KKKJJJJJJJJKKKKK","...KKKKKKKKKSSSK","...........KJJKK","...........KKKK.","................"],
 }
 BODY_HEAD = {'stand':(0,0),'run1':(0,1),'run2':(0,1),'sstand':(0,0),'srun1':(0,1),'srun2':(0,1),
-             'kick':(1,0),'slide':(4,9),'fall':(6,12),'sit':(0,2),'celeb':(0,0),'dive':(-9,10)}
+             'kick':(1,0),'slide':(4,11),'fall':(6,14),'sit':(0,2),'celeb':(0,0),'dive':(-9,12)}

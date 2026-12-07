@@ -10,7 +10,8 @@
 #define HALF_SECS 180
 #define TICK 50
 
-enum { S_NORM, S_SLIDE, S_GETUP, S_FALL, S_KICK, S_PEN, S_HIDE, S_ESCORT, S_CELEB };
+enum { S_NORM, S_SLIDE, S_GETUP, S_FALL, S_KICK, S_PEN, S_HIDE, S_ESCORT, S_CELEB, S_OFF };
+/* 2 vs 2: slots 2 and 5 are never on the field (S_OFF); the 3rd pick plays in goal (GK0/GK1) */
 enum { D_DOWN, D_UP, D_LEFT, D_RIGHT };
 enum { G_BOOT, G_TITLE, G_SELECT, G_INTRO, G_PLAY, G_GOAL, G_FIGHT, G_HALF, G_SHOOT, G_VICTORY };
 
@@ -19,7 +20,7 @@ const unsigned char cspeed[7] = { 15, 14, 16, 14, 15, 14, 17 };
 const unsigned char cshot[7]  = { 4, 6, 3, 6, 4, 5, 8 };
 const unsigned char csteal[7] = { 100, 92, 112, 88, 104, 96, 130 };
 const unsigned char TEAM[NE] = { 0, 0, 0, 1, 1, 1, 0, 1, 2 };
-const unsigned char lane_x[3] = { 128, 72, 184 };
+const unsigned char lane_x[3] = { 128, 84, 172 };
 const unsigned char kitcol[2] = { 0x16, 0x12 };
 const char* const tname[2] = { "RED", "BLUE" };
 const unsigned char slot_x[7] = { 32, 96, 160, 224, 64, 128, 192 };
@@ -139,7 +140,7 @@ void draw_ent(unsigned char e)
     int sy;
     unsigned char view, fr, side, anim, st;
     st = pst[e];
-    if (st == S_HIDE) return;
+    if (st == S_HIDE || st == S_OFF) return;
     sy = (int)py[e] - cam_y;
     if ((unsigned int)(sy + 4) > 268u) return;
     view = pdir[e] == D_DOWN ? 0 : pdir[e] == D_UP ? 1 : pdir[e] == D_LEFT ? 2 : 3;
@@ -170,12 +171,11 @@ void draw_ball(void)
     if (sy < 0 || sy > 250) return;
     spr_x = bpx;
     spr_y = sy - 8 - (bz >> 4);
-    spr_ptr = ((bvx | bvy) && (fc & 4)) ? ms_ball1 : ms_ball0;
+    if (owner != NONE) spr_ptr = (pmove[owner] && (fc & 8)) ? ms_ball1 : ms_ball0;
+    else spr_ptr = (((bx + by) >> 6) & 1) ? ms_ball1 : ms_ball0;     /* roll with distance */
     spr_attr = (ball_power && (fc & 2)) ? 0 : 3;
     oam_meta();
-    if (bz > 32) {
-        spr_y = sy - 8; spr_ptr = ms_shadow; spr_attr = 2; oam_meta();
-    }
+    spr_y = sy - 2; spr_ptr = ms_shadow; spr_attr = 2; oam_meta();
 }
 
 #pragma code-name (pop)
@@ -209,8 +209,8 @@ void draw_indicators(void)
     for (t = 0; t < 2; ++t) {
         if (!human(t)) continue;
         e = ctrl[t];
-        if (e >= 6 || pst[e] == S_HIDE || pst[e] == S_PEN) continue;
-        sy = (int)py[e] - cam_y - 34;
+        if (e >= 6 || pst[e] == S_HIDE || pst[e] == S_PEN || pst[e] == S_OFF) continue;
+        sy = (int)py[e] - cam_y - 37;
         if (sy < 8 || sy > 230) continue;
         if (charging[t] && owner == e) {
             lv = charge[t] >> 3; if (lv > 7) lv = 7;
@@ -226,11 +226,12 @@ void draw_all(void)
     unsigned char q, e;
     draw_hud();
     draw_indicators();
-    if (++rot >= 10) rot = 0;
+    draw_ball();                 /* first = highest sprite priority, never dropped */
+    if (++rot >= 9) rot = 0;
     e = rot;
-    for (q = 0; q < 10; ++q) {
-        if (e == 9) draw_ball(); else draw_ent(e);
-        if (++e >= 10) e = 0;
+    for (q = 0; q < 9; ++q) {
+        draw_ent(e);
+        if (++e >= 9) e = 0;
     }
 }
 
@@ -323,7 +324,7 @@ void pick_line(unsigned char team)
     char* d = line;
     unsigned char q;
     d = add_str(d, team ? (players2 ? "P2 " : "CPU ") : "P1 ");
-    for (q = 0; q < npick[team]; ++q) { d = add_str(d, names[roster[team][q]]); d = add_str(d, " "); }
+    for (q = 0; q < npick[team]; ++q) { if (q == 2) d = add_str(d, "GK:"); d = add_str(d, names[roster[team][q]]); d = add_str(d, " "); }
     while (d < line + 30) *d++ = ' ';
     *d = 0;
     vb_text(NTADR(1, team ? 28 : 26), line);
@@ -344,7 +345,7 @@ void select_screen(void)
         if (s == 6 && !unlock_flag) put_str((slot_x[s] >> 3) - 1, (slot_y[s] >> 3) + 1, "???");
         else put_str((slot_x[s] >> 3) - (slen(names[s]) >> 1), (slot_y[s] >> 3) + 1, names[s]);
     }
-    put_str(3, 24, "A PICK  B UNDO");
+    put_str(2, 24, "A PICK B UNDO  3RD PICK = GK");
     reset_scroll();
     npick[0] = npick[1] = 0;
     cur[0] = 0; cur[1] = 1;
@@ -398,14 +399,14 @@ void select_screen(void)
             }
         }
         if (npick[0] >= 3 && npick[1] >= 3) {
-            if (!ready) { ready = 1; vb_text(NTADR(3, 24), "READY! PRESS START  "); t = 0; }
+            if (!ready) { ready = 1; vb_text(NTADR(2, 24), "READY! PRESS START          "); t = 0; }
             else if (t > 20 && (padnew[0] & PAD_START)) break;
         }
         /* draw */
         for (s = 0; s < nslot; ++s) {
-            pal = 3; fr = FR_STAND;
-            if (picked(0, s)) { pal = 0; fr = FR_CELEB; }
-            else if (picked(1, s)) { pal = 1; fr = FR_CELEB; }
+            pal = 2; fr = FR_STAND;
+            if (picked(0, s)) { pal = (npick[0] == 3 && roster[0][2] == s) ? 3 : 0; fr = FR_CELEB; }
+            else if (picked(1, s)) { pal = (npick[1] == 3 && roster[1][2] == s) ? 3 : 1; fr = FR_CELEB; }
             draw_char(slot_x[s], slot_y[s], s, fr, 0, pal);
         }
         for (team = 0; team < 2; ++team) {
@@ -471,7 +472,7 @@ void do_pass(unsigned char e, signed char mx, signed char my)
     team = TEAM[e]; base = team * 3; best = NONE; bestsc = -32000;
     if (!mx && !my) { mx = pfx[e]; my = pfy[e]; }
     for (q = base; q < base + 3; ++q) {
-        if (q == e || pst[q] == S_PEN || pst[q] == S_HIDE) continue;
+        if (q == e || pst[q] == S_PEN || pst[q] == S_HIDE || pst[q] == S_OFF) continue;
         dx = (int)px[q] - (int)px[e];
         dy = (int)py[q] - (int)py[e];
         sc = mx * dx + my * dy;
@@ -550,7 +551,7 @@ void calc_chasers(void)
     for (t = 0; t < 2; ++t) {
         base = t * 3; best = base; bd = 0xFFFF;
         for (q = base; q < base + 3; ++q) {
-            if (pst[q] == S_PEN || pst[q] == S_HIDE || pst[q] == S_ESCORT) continue;
+            if (pst[q] == S_PEN || pst[q] == S_HIDE || pst[q] == S_ESCORT || pst[q] == S_OFF) continue;
             d = AD8(px[q], bpx) + ad16(py[q], bpy);
             if (d < bd) { bd = d; best = q; }
         }
@@ -604,7 +605,7 @@ void cpu_carry(unsigned char e)
     gy = t == 0 ? 30 : 450;
     dist = ad16(py[e], gy);
     r = rand8();
-    if (dist < 125 && r < 5) { do_shoot(e, 6 + (rand8() & 31) + (rand8() < 72 ? 22 : 0), (signed char)(rand8() % 3) - 1); return; }
+    if (dist < 125 && r < 5) { do_shoot(e, 6 + (rand8() & 31) + (rand8() < 44 ? 22 : 0), (signed char)(rand8() % 3) - 1); return; }
     if (r < 2 || (r < 10 && opp_near(e))) { do_pass(e, 0, t == 0 ? -1 : 1); return; }
     if (r >= 254 && opp_near(e)) {          /* heavy touch: loses the ball */
         owner = NONE; last_touch = e; pnopick[e] = 30;
@@ -701,7 +702,7 @@ void update_players(void)
         case S_PEN:
             if ((fc & 1) && --pent[e] == 0) { pst[e] = S_NORM; px[e] = 44; }
             continue;
-        case S_HIDE: case S_ESCORT:
+        case S_HIDE: case S_ESCORT: case S_OFF:
             continue;
         }
         if (owner == NONE && !pnopick[e] && (pst[e] == S_NORM || pst[e] == S_SLIDE) && bz < 12 * 16 &&
@@ -724,14 +725,23 @@ void update_goalies(void)
             pmove[g] = 0;
             if (--gk_hold == 0) {
                 n = 0;
-                for (q = gt * 3; q < gt * 3 + 3; ++q) if (pst[q] == S_NORM) cand[n++] = q;
+                for (q = gt * 3; q < gt * 3 + 3; ++q) {
+                    unsigned char o, open_;
+                    if (pst[q] != S_NORM) continue;
+                    open_ = 1;
+                    for (o = (1 - gt) * 3; o < (1 - gt) * 3 + 2; ++o)
+                        if (pst[o] == S_NORM && AD8(px[o], px[q]) < 40 && ad16(py[o], py[q]) < 40) open_ = 0;
+                    if (open_) cand[n++] = q;
+                }
                 if (n) {
                     q = cand[rand8() % n];
                     kick_to(px[q], py[q], 84);
-                } else { bvx = 0; bvy = gt ? 84 : -84; }
-                bvz = 34;
+                } else {                      /* nobody open: boot it long up the court */
+                    bvx = (int)(rand8() & 63) - 32; bvy = gt ? 96 : -96;
+                }
+                bvz = 40;
                 release_ball(g);
-                pnopick[g] = 24;
+                pnopick[g] = 10;
                 sfx_play(SFX_KICK);
             }
             continue;
@@ -776,8 +786,18 @@ void fence_hit(void)
 void update_ball(void)
 {
     if (owner != NONE) {
-        bx = (unsigned int)(px[owner] + pfx[owner] * 5) << 4;
-        by = (py[owner] + pfy[owner] * 3 + 1) << 4;
+        unsigned char ph, push, ox;
+        unsigned int oy;
+        ph = pmove[owner] ? ((fc >> 2) & 3) : 0;
+        push = ph == 3 ? 1 : ph;                       /* 0,1,2,1 dribble touch */
+        ox = px[owner]; oy = py[owner];
+        if (pfy[owner] > 0) { oy += 9 + push; ox += pfx[owner] * 6; }
+        else if (pfy[owner] < 0) { oy -= 1 + push; ox += pfx[owner] < 0 ? -10 : 10; }
+        else { ox += pfx[owner] * (11 + push); oy += 1; }
+        if (ox < 20) ox = 20; if (ox > 236) ox = 236;
+        if (oy < 36) oy = 36; if (oy > 444) oy = 444;
+        bx = (unsigned int)ox << 4;
+        by = oy << 4;
         bz = 0; bvz = 0; bvx = bvy = 0;
     } else {
         bx += bvx; by += bvy;
@@ -811,6 +831,7 @@ void kickoff(unsigned char team)
 {
     unsigned char e, k;
     for (e = 0; e < 6; ++e) {
+        if (SLOT[e] == 2) { pst[e] = S_OFF; continue; }
         if (pst[e] == S_PEN) continue;
         pst[e] = S_NORM; pnopick[e] = 0; pcool[e] = 0; pmove[e] = 0;
         px[e] = lane_x[SLOT[e]];
@@ -822,18 +843,21 @@ void kickoff(unsigned char team)
     pnopick[GK0] = pnopick[GK1] = 0;
     pst[REF] = S_HIDE;
     k = team * 3;
-    while (pst[k] == S_PEN) ++k;
-    px[k] = 128; py[k] = team ? 230 : 250;
+    if (pst[k] != S_NORM) ++k;
+    if (pst[k] != S_NORM) k = team ? GK1 : GK0;      /* nobody left: keeper restarts */
+    else { px[k] = 128; py[k] = team ? 230 : 250; }
     owner = k; last_touch = k;
     bvx = bvy = bz = bvz = 0; ball_power = 0; goal_flag = 0;
     bx = 128 * 16; by = 240 * 16; bpx = 128; bpy = 240;
-    ctrl[team] = k; ctrl[1 - team] = (1 - team) * 3;
+    ctrl[team] = k < 6 ? k : team * 3 + (pst[team * 3] != S_NORM);
+    ctrl[1 - team] = (1 - team) * 3 + (pst[(1 - team) * 3] != S_NORM);
     charging[0] = charging[1] = 0;
     cam_y = 120; set_scroll();
     update_ball();
     kpause = 80; cpu_react = 40;
 }
 
+#pragma code-name (push, "CODE")   /* fixed bank: BANK0 is full; called while BANK0 is mapped */
 void goal_scene(unsigned char team)
 {
     unsigned char t, q, e, hx, sc, x, fr, view;
@@ -913,6 +937,7 @@ void goal_scene(unsigned char team)
     load_field();
 }
 
+#pragma code-name (pop)
 const signed char ring_x[6] = { -14, 0, 14, -10, 10, 0 };
 const signed char ring_y[6] = { -6, -12, -6, 8, 8, 14 };
 
@@ -929,7 +954,7 @@ void fight(void)
     fy = fight_y < 80 ? 80 : fight_y > 400 ? 400 : fight_y;
     for (t = 0; t < 50; ++t) {
         for (q = 0; q < 6; ++q) {
-            if (pst[q] == S_PEN) continue;
+            if (pst[q] == S_PEN || pst[q] == S_OFF) continue;
             pst[q] = S_NORM;
             move_to(q, fx, fy, 40);
         }
@@ -938,7 +963,7 @@ void fight(void)
         spr_text(92, 40, "FIGHT!", 0);
         wait_frame();
     }
-    for (q = 0; q < 6; ++q) if (pst[q] != S_PEN) pst[q] = S_HIDE;
+    for (q = 0; q < 6; ++q) if (pst[q] != S_PEN && pst[q] != S_OFF) pst[q] = S_HIDE;
     c0 = c1 = 0;
     for (t = 0; t < 240; ++t) {
         if (padnew[0] & PAD_A) ++c0;
@@ -957,7 +982,7 @@ void fight(void)
         spr_x = fx + tug; spr_y = (int)fy - cam_y - 8; spr_ptr = ms_cloud; spr_attr = (t & 4) ? 3 : 2; oam_meta();
         q = rand8();
         spr_x = fx + tug + (q & 31) - 16; spr_y = (int)fy - cam_y - 8 + ((q >> 3) & 31) - 16;
-        spr_ptr = (q & 1) ? ms_fist : (q & 2) ? ms_foot : ms_star; spr_attr = 3; oam_meta();
+        spr_ptr = (q & 1) ? ms_fist : (q & 2) ? ms_foot : ms_star; spr_attr = (q & 3) ? 2 : 3; oam_meta();
         if ((t & 15) < 6) {
             q = (t >> 4) % 6;
             draw_char(fx + tug + ((t & 32) ? 18 : -18), (int)fy - cam_y - 2, pstyle[q], FR_FALL, (t & 32) ? 3 : 2, q < 3 ? 0 : 1);
@@ -1040,7 +1065,7 @@ void play_loop(void)
             if (--kpause == 0) sfx_play(SFX_WHISTLE);
             follow_cam(bpy);
             draw_all();
-            if (kpause & 16) spr_text(92, 30, "KICK OFF", 3);
+            if (kpause & 16) spr_text(92, 206, "KICK OFF", 3);
             wait_frame();
             continue;
         }
@@ -1108,7 +1133,7 @@ void halftime(void)
 void reset_pen(void)
 {
     unsigned char q;
-    for (q = 0; q < 6; ++q) { pst[q] = S_NORM; pent[q] = 0; }
+    for (q = 0; q < 6; ++q) { pst[q] = SLOT[q] == 2 ? S_OFF : S_NORM; pent[q] = 0; }
 }
 
 void start_half(unsigned char team)
@@ -1138,7 +1163,8 @@ unsigned char shootout(void)
     ppu_on();
     while (!decided) {
         gstate_pub = G_SHOOT;
-        sh = kt * 3 + (kicks[kt] % 3);
+        sh = kt * 3 + (kicks[kt] & 1);
+        pstyle[GK1] = roster[1 - kt][2];
         pst[sh] = S_NORM; px[sh] = 128; py[sh] = 152; set_face(sh, 0, -1); pmove[sh] = 0;
         pst[GK1] = S_NORM; px[GK1] = 128; py[GK1] = 46; set_face(GK1, 0, 1); pmove[GK1] = 0;
         owner = NONE; bx = 128 * 16; by = 142 * 16; bpx = 128; bpy = 142; bz = bvz = bvx = bvy = 0; ball_power = 0;
@@ -1194,6 +1220,7 @@ unsigned char shootout(void)
         } else if (kicks[0] == kicks[1] && so[0] != so[1]) { decided = 1; win = so[0] > so[1] ? 0 : 1; }
         kt ^= 1;
     }
+    pstyle[GK1] = roster[1][2];
     sfx_play(SFX_WHISTLE);
     wait_frames(60);
     hud_mode = 0;
@@ -1279,7 +1306,7 @@ unsigned char match(void)
 {
     unsigned char q, w;
     for (q = 0; q < 3; ++q) { pstyle[q] = roster[0][q]; pstyle[q + 3] = roster[1][q]; }
-    pstyle[GK0] = ST_GOALIE; pstyle[GK1] = ST_GOALIE; pstyle[REF] = ST_REF;
+    pstyle[GK0] = roster[0][2]; pstyle[GK1] = roster[1][2]; pstyle[REF] = ST_REF;
     score[0] = score[1] = 0; heat = 0; hud_mode = 0; so_done = 0;
     reset_pen();
     intro();

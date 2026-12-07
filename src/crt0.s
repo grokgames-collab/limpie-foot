@@ -530,7 +530,7 @@ _draw_char_g:
   sta _spr_x
   lda _frame_hdy,x
   sec
-  sbc #24
+  sbc #27
   clc
   adc _dc_y
   sta _spr_y
@@ -556,7 +556,7 @@ _draw_char_g:
   sta _spr_x
   lda _dc_y
   sec
-  sbc #8
+  sbc #11
   sta _spr_y
   lda _dc_y+1
   sbc #0

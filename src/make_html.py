@@ -25,6 +25,7 @@ html = r'''<!DOCTYPE html>
   html, body { margin: 0; height: 100%; background: #0b0b14; color: var(--ui); font-family: "Press Start 2P", ui-monospace, Menlo, Consolas, monospace; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   #app { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; }
   #bar { width: 100%; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 6px; font-size: 11px; flex-wrap: wrap; }
+  #bar button.warn { background: #ffd84a; color: #000; border-color: #fff; animation: blink 1.2s steps(2) infinite; }
   #bar button, #bar a { background: #222a44; color: #fff; border: 1px solid #44507a; border-radius: 6px; padding: 6px 9px; font: inherit; font-size: 11px; text-decoration: none; cursor: pointer; }
   #stage { flex: 1 1 auto; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; }
   canvas#screen { image-rendering: pixelated; image-rendering: crisp-edges; background: #000; box-shadow: 0 0 0 3px #222a44, 0 10px 40px #000; }
@@ -65,6 +66,7 @@ html = r'''<!DOCTYPE html>
 <div id="app">
   <div id="bar">
     <button id="bHelp">? CONTROLS</button>
+    <button id="bSound" class="warn">&#x1F508; TAP FOR SOUND</button>
     <button id="bPause">PAUSE</button>
     <button id="bReset">RESET</button>
     <button id="bFull">FULLSCREEN</button>
@@ -85,6 +87,7 @@ html = r'''<!DOCTYPE html>
   <h1>LIMPIE FOOT</h1>
   <p>3-on-3 chain-link soccer in Barkhamsted, Connecticut.<br>A real NES ROM running in your browser.</p>
   <p class="go">TAP OR PRESS ANY KEY TO START</p>
+  <p style="font-size:11px;color:#ffd84a">&#x1F50A; Sound starts with your first tap / key. On iPhone, also check the ringer switch and volume.</p>
   <p style="font-size:10px;color:#888">Keyboard, gamepads (1 or 2) and touch controls supported</p>
 </div>
 <div id="help">
@@ -132,7 +135,11 @@ let nes = null, running = false, paused = false;
 function makeNES(sampleRate) {
   nes = new jsnes.NES({
     onFrame: fb => { for (let i = 0; i < 61440; i++) buf32[i] = 0xFF000000 | fb[i]; },
-    onAudioSample: (l, r) => { AB[abW] = (l + r) * 0.5; abW = (abW + 1) % AB.length; if (abCount() > 4096) abR = (abR + 1) % AB.length; },
+    onAudioSample: (l, r) => {
+      const v = (l + r) * 0.5;
+      if (audioMode === 'worklet') { if (chunkN < chunk.length) chunk[chunkN++] = v; }
+      else { AB[abW] = v; abW = (abW + 1) % AB.length; if (abCount() > 4096) abR = (abR + 1) % AB.length; }
+    },
     sampleRate: sampleRate || 44100, emulateSound: !!sampleRate,
   });
   nes.loadROM(romBin);
@@ -143,25 +150,83 @@ function applyPalette() {
   const pt = nes.ppu.palTable;
   pt.curTable = Uint32Array.from(NES_PALETTE); pt.makeTables(); pt.currentEmph = -1; pt.setEmphasis(0);
 }
-function startAudio() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AC();
-    node = audioCtx.createScriptProcessor(1024, 0, 1);
-    let last = 0;
-    node.onaudioprocess = e => {
-      const out = e.outputBuffer.getChannelData(0);
-      for (let i = 0; i < out.length; i++) {
-        if (abR !== abW && !paused) { last = AB[abR]; abR = (abR + 1) % AB.length; }
-        else last *= 0.98;
-        out[i] = last;
-      }
-    };
-    node.connect(audioCtx.destination);
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx.sampleRate;
-  } catch (e) { console.warn('audio off', e); return 0; }
+// ---------------------------------------------------------------- audio
+// The AudioContext is created (suspended is fine) before the NES so the APU runs at the device rate,
+// then resumed on EVERY user gesture until it is actually running (iOS needs touchend/click; a gamepad
+// press is not a user activation, so a game started from a pad stays silent until a tap/key).
+let audioMode = 'none', gainNode = null, analyser = null, muted = false, silentEl = null;
+const chunk = new Float32Array(4096); let chunkN = 0;
+const WORKLET_SRC = `class NesOut extends AudioWorkletProcessor {
+  constructor() { super(); this.b = new Float32Array(16384); this.r = 0; this.w = 0; this.last = 0;
+    this.port.onmessage = e => { const d = e.data; for (let i = 0; i < d.length; i++) { this.b[this.w] = d[i]; this.w = (this.w + 1) & 16383;
+      if (((this.w - this.r) & 16383) > 7000) this.r = (this.r + 1) & 16383; } }; }
+  process(inputs, outputs) { const out = outputs[0]; const o = out[0];
+    for (let i = 0; i < o.length; i++) { if (this.r !== this.w) { this.last = this.b[this.r]; this.r = (this.r + 1) & 16383; } else this.last *= 0.995; o[i] = this.last; }
+    for (let c = 1; c < out.length; c++) out[c].set(o); return true; } }
+registerProcessor('nes-out', NesOut);`;
+const SILENT_WAV = 'data:audio/wav;base64,@SILENT@';
+function createAudio() {
+  if (audioCtx) return audioCtx.sampleRate;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return 0;
+  try { audioCtx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { audioCtx = new AC(); } catch (e2) { return 0; } }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  gainNode = audioCtx.createGain(); gainNode.gain.value = muted ? 0 : 1;
+  analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048;
+  gainNode.connect(analyser); analyser.connect(audioCtx.destination);
+  startScriptProcessor();               // works immediately; upgraded to an AudioWorklet below if available
+  if (audioCtx.audioWorklet && window.Blob && window.URL) {
+    const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
+    audioCtx.audioWorklet.addModule(url).then(() => {
+      const wn = new AudioWorkletNode(audioCtx, 'nes-out', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      wn.connect(gainNode);
+      if (node) { try { node.disconnect(); } catch (e) {} node.onaudioprocess = null; node = null; }
+      node = wn; audioMode = 'worklet'; chunkN = 0;
+    }).catch(e => console.warn('AudioWorklet unavailable, using ScriptProcessor', e));
+  }
+  return audioCtx.sampleRate;
 }
+function startScriptProcessor() {
+  const sp = audioCtx.createScriptProcessor(2048, 1, 1);   // 1 input channel: WebKit skips onaudioprocess with 0 inputs
+  let last = 0;
+  sp.onaudioprocess = e => {
+    const out = e.outputBuffer.getChannelData(0);
+    for (let i = 0; i < out.length; i++) {
+      if (abR !== abW && !paused) { last = AB[abR]; abR = (abR + 1) % AB.length; }
+      else last *= 0.98;
+      out[i] = last;
+    }
+  };
+  sp.connect(gainNode);
+  node = sp; audioMode = 'script';
+}
+function flushAudio() {
+  if (audioMode === 'worklet' && chunkN) { node.port.postMessage(chunk.slice(0, chunkN)); chunkN = 0; }
+}
+function unlockAudio() {
+  if (!audioCtx) return;
+  if (audioCtx.state !== 'running') {
+    audioCtx.resume().then(updateSoundBtn, () => {});
+    try { const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0); } catch (e) {}
+  }
+  // iOS: a playing <audio> element moves the page to the "playback" audio session so the ringer switch doesn't mute Web Audio
+  if (!silentEl && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0) {
+    silentEl = new Audio(SILENT_WAV); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.play().catch(() => { silentEl = null; });
+  }
+  updateSoundBtn();
+}
+function updateSoundBtn() {
+  const b = document.getElementById('bSound'); if (!b) return;
+  if (!audioCtx || audioCtx.state !== 'running') { b.textContent = '\u{1F508} TAP FOR SOUND'; b.classList.add('warn'); }
+  else { b.textContent = muted ? '\u{1F507} MUTED' : '\u{1F50A} SOUND ON'; b.classList.remove('warn'); }
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown'])
+  window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+window.__audioDebug = () => {
+  let rms = 0;
+  if (analyser) { const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); for (const v of d) rms += v * v; rms = Math.sqrt(rms / d.length); }
+  return { state: audioCtx ? audioCtx.state : 'none', rate: audioCtx ? audioCtx.sampleRate : 0, mode: audioMode, muted, rms };
+};
 
 // ---------------------------------------------------------------- input
 const BTN = { A: 0, B: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7 };
@@ -317,17 +382,24 @@ function loop(t) {
   acc += dt;
   let n = 0;
   while (acc >= FRAME_MS && n < 4) { nes.frame(); acc -= FRAME_MS; n++; }
-  if (audioCtx && abCount() < 1200 && n === 0) { nes.frame(); }
+  if (audioMode === 'script' && abCount() < 1200 && n === 0) { nes.frame(); n = 1; }
+  flushAudio();
   if (n) ctx2d.putImageData(img, 0, 0);
 }
 function begin() {
   if (running) return;
   document.getElementById('overlay').style.display = 'none';
-  const sr = startAudio();
+  const sr = createAudio();
   makeNES(sr);
+  unlockAudio();
   running = true; lastT = performance.now();
 }
 document.getElementById('overlay').addEventListener('pointerdown', e => { e.preventDefault(); begin(); });
+document.getElementById('bSound').onclick = () => {
+  if (!audioCtx || audioCtx.state !== 'running') { if (!running) begin(); unlockAudio(); return; }
+  muted = !muted; if (gainNode) gainNode.gain.value = muted ? 0 : 1; updateSoundBtn();
+};
+updateSoundBtn();
 document.getElementById('bPause').onclick = () => { paused = !paused; document.getElementById('bPause').textContent = paused ? 'RESUME' : 'PAUSE'; };
 document.getElementById('bReset').onclick = () => { if (nes) { nes.reloadROM(); applyPalette(); } };
 document.getElementById('bHelp').onclick = () => document.getElementById('help').classList.add('show');
@@ -344,7 +416,10 @@ if (window.crypto && crypto.subtle) crypto.subtle.digest('SHA-256', romBytes).th
 </body>
 </html>
 '''
-html = html.replace('@NESPAL@', NESPAL).replace('@JSNES@', jsnes).replace('@ROM@', b64).replace('@SHA@', sha)
+import io, wave as _wave
+_b = io.BytesIO(); _w = _wave.open(_b, 'wb'); _w.setnchannels(1); _w.setsampwidth(1); _w.setframerate(8000); _w.writeframes(bytes([128]) * 4000); _w.close()
+SILENT = base64.b64encode(_b.getvalue()).decode()
+html = html.replace('@SILENT@', SILENT).replace('@NESPAL@', NESPAL).replace('@JSNES@', jsnes).replace('@ROM@', b64).replace('@SHA@', sha)
 out = os.path.join(ROOT, 'release/limpie_foot.html')
 open(out, 'w').write(html)
 # verify embedded ROM is byte-identical

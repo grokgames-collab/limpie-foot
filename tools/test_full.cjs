@@ -1,8 +1,8 @@
 const h = require('./harness.cjs');
 const { run, tap, shot, until, G, gs, poke, peek, peek16, saveWav } = h;
-run(30); shot('01_title_pan_start');
+h.setRec(true); run(30); shot('01_title_pan_start');
 run(150); shot('02_title_pan_mid');
-until(() => false, 140); shot('03_title_logo');
+until(() => false, 140); shot('03_title_logo'); saveWav('title_music');
 tap('START'); run(20); shot('04_title_press_start');
 until(() => h.peek('_cam_y') === 0, 300); run(20);
 tap('START'); run(20); shot('04b_title_menu');
@@ -17,6 +17,7 @@ until(() => gs() === G.INTRO, 200); run(40); shot('08_intro_welcome');
 until(() => gs() === G.PLAY, 600); saveWav('intro_voice');
 run(30); shot('09_kickoff');
 h.setRec(true); run(100, ['UP']); shot('10_play_dribble'); saveWav('game_music');
+run(24, ['LEFT']); shot('10b_dribble_left'); run(24, ['RIGHT']); shot('10c_dribble_right'); run(16, ['DOWN']); shot('10d_dribble_down'); run(12, ['UP']); shot('10e_dribble_up');
 run(30, ['UP', 'B']); shot('11_power_charge'); run(6, []); run(10); shot('12_power_shot');
 for (let k = 0; k < 6; k++) { const d = ['UP', 'LEFT', 'RIGHT', 'DOWN'][k % 4]; run(40, [d]); tap(k % 2 ? 'A' : 'B'); }
 shot('13_play_misc');
@@ -45,9 +46,9 @@ for (let i = 0; i < 40 && gs() === G.SHOOT; i++) {
 until(() => gs() === G.VICTORY, 1500);
 h.setRec(true);
 run(60); shot('27_victory_run');
-run(90); shot('28_victory_dive');
+run(90); shot('28_victory_dive'); saveWav('victory_music');
 until(() => false, 200); shot('29_winner_is_you');
-run(60); saveWav('victory');
+run(60); saveWav('winner_voice');
 run(60); shot('30_winner_final');
 tap('START'); until(() => gs() === G.TITLE, 300); run(10); shot('31_back_to_title');
 console.log('done frame', h.frame);

@@ -261,12 +261,13 @@ def body_art(name):
     if name.startswith('r') and name[1:] in BODY:   # referee: striped
         a = parse_art(BODY[name[1:]])
         for x in range(16):
-            if x % 2 == 0: a[:, x][a[:, x] == 3] = 1
+            col = a[:, x]
+            col[col == 3] = 2 if x % 2 == 0 else 1
         return a
     return parse_art(BODY[name])
 
-STYLES = ['mike','bryan','nate','mark','jaimie','chris','michelle','goalie','ref','hero','hero2']
-STYLE_PAL = [2,2,2,3,2,2,2,2,2,2,2]
+STYLES = ['mike','bryan','nate','mark','jaimie','chris','michelle','ref','hero','hero2']
+STYLE_PAL = [0]*len(STYLES)   # palettes live in the metasprite entries now
 
 def tiles_of(a):
     h, w = a.shape
@@ -296,17 +297,26 @@ for si, st in enumerate(STYLES):
             a = make_head('hero', 'front', wind=1 if st == 'hero' else 2)
         else:
             a = make_head(st, 'side' if v.startswith('side') else v)
-        meta_from_art('h_%s_%s' % (st, v), a, -8, 0, 0, flip=(v == 'sider'))
+        nm = 'h_%s_%s' % (st, v)
+        if st == 'mark':
+            hair = np.where(a == 3, 3, 0).astype(a.dtype)
+            face = np.where(a == 3, 0, a).astype(a.dtype)
+            meta_from_art(nm + '_hair', hair, -8, 0, 3, flip=(v == 'sider'))
+            meta_from_art(nm, face, -8, 0, 2, flip=(v == 'sider'))
+            meta_src[nm] = meta_src.pop(nm + '_hair') + meta_src[nm]
+        else:
+            meta_from_art(nm, a, -8, 0, 2, flip=(v == 'sider'))
 for bn in BODY_ORDER:
     a = body_art(bn)
+    if a.shape[0] < 16: a = np.vstack([a, np.zeros((16 - a.shape[0], 16), a.dtype)])
     meta_from_art('b_%s_0' % bn, a, -8, 0, 0)
     meta_from_art('b_%s_1' % bn, a, -8, 0, 0, flip=True)
 
 # small sprites
 SMALL = {
-'ball0': ["..KKKK..",".KJJKKK.","KJJJKKJK","KKJJJJJK","KJKKJJJK","KJKKJJKK",".KJJJKK.","..KKKK.."],
-'ball1': ["..KKKK..",".KKKJJK.","KJKKJJJK","KJJJJJKK","KJJJKKJK","KKJJKKJK",".KKJJJK.","..KKKK.."],
-'shadow':["........","........","........","........","........","..KKKK..",".KKKKKK.","..KKKK.."],
+'ball0': ["..KKKK..",".KSSSSK.","KSSKKSSK","KSKKKKSK","KSSKKSSK","KKSSSSKK",".KSKKSK.","..KKKK.."],
+'ball1': ["..KKKK..",".KKSSKK.","KSSSSSSK","KSSKKSSK","KSKKKKSK","KSSKKSSK",".KSSSSK.","..KKKK.."],
+'shadow':["..KKKK..",".KKKKKK.","..KKKK..","........","........","........","........","........"],
 'star':  ["...J....","...J....","JJJJJJJ.",".JJJJJ..","..JJJ...",".JJ.JJ..","J.....J.","........"],
 'fist':  [".KKKK...","KSSSSK..","KSKSKSK.","KSSSSSK.","KSSSSSK.",".KSSSK..","..KKK...","........"],
 'foot':  ["..KK....",".KSSK...",".KSSK...",".KSSKKK.","KKKKKKKK","KKKKKKKK","........","........"],
@@ -315,9 +325,10 @@ SMALL = {
 }
 for k, rows in SMALL.items():
     meta_src['s_'+k] = [(-4, 0, SPR.add(parse_art(rows)), 0)]
-BIGBALL = [".....KKKKKK.....","...KKJJJJJJKK...","..KJSJJKKJJJJK..",".KJSJJKKKKJJJJK.",".KJJJJKKKKJJJJK.",
+BIGBALL_J = [".....KKKKKK.....","...KKJJJJJJKK...","..KJSJJKKJJJJK..",".KJSJJKKKKJJJJK.",".KJJJJKKKKJJJJK.",
  "KJKKJJJKKJJJKKJK","KKKKJJJJJJJJKKKK","KKKJJJJJJJJJJKKK","KJJJJJJJJJJJJJJK","KJJJJKKJJKKJJJJK","KJJJKKKKKKKKJJJK",
  ".KJJKKKKKKKKJJK.",".KJJJKKKKKKJJJK.","..KJJJJJJJJJJK..","...KKJJJJJJKK...",".....KKKKKK....."]
+BIGBALL = [r.replace('S', '.').replace('J', 'S') for r in BIGBALL_J]
 meta_from_art('bigball', parse_art(BIGBALL), -8, -8, 0)
 # power bar levels 1..8
 BAR = []
@@ -454,13 +465,20 @@ put_text(nts[0], 4, 21, '')
 NT['title_a'], NT['title_b'] = nts
 print('bank1 tiles', banks[1].count(), file=sys.stderr)
 
-# ---------- SELECT (bank 3)
+# ---------- SELECT (bank 3): green pitch with mowing stripes, white "line" frames
 img = np.zeros((240, 256), np.uint8); pm = np.zeros((15, 16), np.uint8)
+TEXT_ROWS = (1, 12, 22, 24, 26, 28)
+for y in range(240):
+    if (y // 16) % 2 == 1 and (y // 8) not in TEXT_ROWS: img[y, :] = 1
 frame(img, 4, 4, 252, 236, 2, 2)
 SLOTS = [(32, 88), (96, 88), (160, 88), (224, 88), (64, 168), (128, 168), (192, 168)]
 for (sx, sy) in SLOTS:
-    frame(img, sx - 28, sy - 52, sx + 28, sy + 18, 1, 2)
-    rect(img, sx - 20, sy + 2, sx + 20, sy + 4, 2)     # little floor
+    frame(img, sx - 28, sy - 52, sx + 28, sy + 18, 2, 2)
+    rect(img, sx - 20, sy + 2, sx + 20, sy + 4, 2)     # little floor line
+for r in TEXT_ROWS:
+    for y in range(r * 8, r * 8 + 8):
+        for x in range(8, 248):
+            if img[y, x] == 1: img[y, x] = 0
 pm[0:2, :] = 3; pm[13, :] = 1; pm[14, :] = 2
 nts = screen_to_nt(banks[3], img, pm)
 put_text(nts[0], 6, 1, 'CHOOSE YOUR SQUAD')
@@ -561,7 +579,7 @@ NT['bridge'] = screen_to_nt(banks[2], img, pm)[0]
 print('bank2 tiles', banks[2].count(), 'bank3', banks[3].count(), file=sys.stderr)
 
 # ---------- palettes (32 bytes each)
-SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x07, 0x0F,0x0F,0x37,0x28]
+SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x07, 0x0F,0x0F,0x30,0x28]
 def P(bg): 
     b = []
     for p in bg: b += p
@@ -570,8 +588,8 @@ def P(bg):
     return b + s
 PALS = {
  'field':  P([[0x1A,0x30,0x19,0x00],[0x1A,0x0C,0x10,0x30],[0x1A,0x30,0x19,0x00],[0x1A,0x0F,0x16,0x30]]),
- 'title':  P([[0x0F,0x01,0x11,0x30],[0x0F,0x02,0x21,0x30],[0x0F,0x00,0x10,0x38],[0x0F,0x0C,0x1C,0x27]]),
- 'select': P([[0x0F,0x00,0x10,0x30],[0x0F,0x06,0x16,0x26],[0x0F,0x02,0x12,0x21],[0x0F,0x18,0x28,0x38]]),
+ 'title':  P([[0x01,0x01,0x11,0x30],[0x01,0x02,0x21,0x30],[0x01,0x00,0x10,0x38],[0x01,0x0C,0x1C,0x27]]),
+ 'select': P([[0x19,0x1A,0x30,0x30],[0x19,0x1A,0x30,0x26],[0x19,0x1A,0x30,0x31],[0x19,0x1A,0x30,0x38]]),
  'banner': P([[0x0F,0x27,0x07,0x16],[0x0F,0x06,0x16,0x36],[0x0F,0x00,0x10,0x30],[0x0F,0x00,0x10,0x30]]),
  'goal':   P([[0x0F,0x27,0x07,0x16],[0x0F,0x16,0x27,0x30],[0x0F,0x09,0x10,0x30],[0x0F,0x1A,0x19,0x30]]),
  'bridge': P([[0x11,0x31,0x30,0x30],[0x11,0x0F,0x00,0x10],[0x11,0x19,0x29,0x07],[0x11,0x01,0x21,0x30]]),

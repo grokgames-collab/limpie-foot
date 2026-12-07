@@ -10,7 +10,7 @@ hdx = [int(v.strip()[1:], 16) for v in re.search(r'_frame_hdx:\n  \.byte ([^\n]+
 hdy = [int(v.strip()[1:], 16) for v in re.search(r'_frame_hdy:\n  \.byte ([^\n]+)', asm).group(1).split(',')]
 hdx = [v - 256 if v > 127 else v for v in hdx]
 ORDER = ['stand','run1','run2','sstand','srun1','srun2','kick','slide','fall','sit','celeb','dive','rstand','rrun1','rrun2']
-SP = {0: [0x0F, 0x0F, 0x37, 0x16], 1: [0x0F, 0x0F, 0x37, 0x12], 2: [0x0F, 0x0F, 0x37, 0x07], 3: [0x0F, 0x0F, 0x37, 0x28]}
+SP = {0: [0x0F, 0x0F, 0x37, 0x16], 1: [0x0F, 0x0F, 0x37, 0x12], 2: [0x0F, 0x0F, 0x37, 0x07], 3: [0x0F, 0x0F, 0x30, 0x28]}
 def tile(i):
     t = spr[i*16:(i+1)*16]
     return [[((t[y] >> (7-x)) & 1) | (((t[y+8] >> (7-x)) & 1) << 1) for x in range(8)] for y in range(8)]
@@ -28,19 +28,23 @@ def draw_char(im, x, y, style, fr, view, kit):
     fi = ORDER.index(fr)
     vname = ['front', 'back', 'sidel', 'sider'][view]
     dx = hdx[fi] if view != 3 else -hdx[fi]
-    hp = 3 if style in ('mark',) else 2
-    draw_meta(im, 'h_%s_%s' % (style, vname), x + dx, y - 24 + hdy[fi], hp)
-    draw_meta(im, 'b_%s_%d' % (fr, 1 if view == 3 else 0), x, y - 8, kit)
-STY = ['mike','bryan','nate','mark','jaimie','chris','michelle','goalie','ref']
+    draw_meta(im, 'h_%s_%s' % (style, vname), x + dx, y - 27 + hdy[fi], None)
+    draw_meta(im, 'b_%s_%d' % (fr, 1 if view == 3 else 0), x, y - 11, kit)
+STY = ['mike','bryan','nate','mark','jaimie','chris','michelle','nate:gk','ref']
 FR = [('stand',0),('stand',1),('sstand',2),('srun1',2),('srun2',2),('run1',0),('run2',0),('kick',2),('slide',2),('fall',2),('celeb',0),('sit',3)]
-W, Hh = 34, 34
-im = Image.new('RGB', (W * len(FR) + 8, Hh * len(STY) + 8), NES[0x1A])
-for r, st in enumerate(STY):
+W, Hh = 34, 38
+im = Image.new('RGB', (W * len(FR) + 8, Hh * len(STY) + 24), NES[0x1A])
+for r, st0 in enumerate(STY):
     for c, (fr, vw) in enumerate(FR):
+        st = st0
         kit = 0 if r % 2 == 0 else 1
-        if st == 'goalie': kit = 3; fr = 'dive' if fr == 'slide' else fr
+        if st.endswith(':gk'): st = st[:-3]; kit = 3; fr = 'dive' if fr == 'slide' else fr
         if st == 'ref': fr = {'stand': 'rstand', 'sstand': 'rstand', 'run1': 'rrun1', 'run2': 'rrun2', 'srun1': 'rrun1', 'srun2': 'rrun2'}.get(fr, 'rstand'); vw = min(vw, 1) if vw < 2 else 0
-        draw_char(im, 4 + c * W + 17, 4 + r * Hh + 30, st, fr, vw, kit)
+        draw_char(im, 4 + c * W + 17, 4 + r * Hh + 33, st, fr, vw, kit)
+# ball + shadow + roll frame
+for i, nm in enumerate(['ball0', 'ball1']):
+    bx_, by_ = 8 + i * 14, im.height - 12
+    draw_meta(im, 's_shadow', bx_, by_ + 7, None); draw_meta(im, 's_' + nm, bx_, by_, 3)
 im = im.resize((im.width * 4, im.height * 4), Image.NEAREST)
 im.save(sys.argv[1] if len(sys.argv) > 1 else 'shots/sprite_closeup.png')
 print('ok', im.size)
