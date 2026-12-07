@@ -2,6 +2,23 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
+## NEW: Limpie Foot HD (v2.0)
+
+A full 3D remake of the same game: toon-shaded chibi players, a broadcast camera, bloom and depth of field, an autumn Barkhamsted with a church steeple, a river and a steel bridge, day-to-night lighting, a crowd, a synthesized soundtrack and an announcer. Same rules, nothing removed. It runs on phone (touch joystick + A/B) or PC (keyboard or gamepad).
+
+**Play HD in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v2.0-hd/limpie_foot_hd.html)
+
+![HD title kick](screenshots/hd/title_kick.gif)
+
+![HD title](screenshots/hd/01_title.jpg) ![HD select](screenshots/hd/02_select.jpg) ![HD gameplay](screenshots/hd/03_play.jpg) ![HD brawl](screenshots/hd/04_brawl.jpg) ![HD goal](screenshots/hd/05_goal.jpg) ![HD victory](screenshots/hd/06_winner.jpg) ![HD penalty box](screenshots/hd/07_penalty.jpg) ![HD shootout](screenshots/hd/08_shootout.jpg)
+
+**HD controls:** P1 uses the arrows, Z = A (pass / slide tackle), X = B (shoot, hold for a power shot / steal), Enter = start. P2 uses WASD, F = A, G = B, T = start. Gamepads work and rumble. On a phone, play in landscape with the on-screen stick and the A/B buttons. To unlock Michelle on the select screen, type MICHELLE or tap Mike 10 times.
+
+---
+
+### Original NES version
+
 **Play in the browser:** https://grokgames-collab.github.io/limpie-foot/
 
 **Downloads (v1.4):**
