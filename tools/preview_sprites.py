@@ -1,0 +1,46 @@
+# Close-up character sheet using the real CHR, metasprites and the FCEUX NES palette.
+import re, sys
+from PIL import Image, ImageDraw
+pal_raw = open('/usr/share/fceux/palettes/FCEUX.pal', 'rb').read()
+NES = [tuple(pal_raw[i*3:i*3+3]) for i in range(64)]
+chr_ = open('work/chr.bin', 'rb').read(); spr = chr_[0x1000:0x2000]
+asm = open('work/assets.s').read()
+metas = {m[0]: [int(v.strip()[1:], 16) for v in m[1].split(',')] for m in re.findall(r'^ms_(\w+):\n  \.byte ([^\n]+)', asm, re.M)}
+hdx = [int(v.strip()[1:], 16) for v in re.search(r'_frame_hdx:\n  \.byte ([^\n]+)', asm).group(1).split(',')]
+hdy = [int(v.strip()[1:], 16) for v in re.search(r'_frame_hdy:\n  \.byte ([^\n]+)', asm).group(1).split(',')]
+hdx = [v - 256 if v > 127 else v for v in hdx]
+ORDER = ['stand','run1','run2','sstand','srun1','srun2','kick','slide','fall','sit','celeb','dive','rstand','rrun1','rrun2']
+SP = {0: [0x0F, 0x0F, 0x37, 0x16], 1: [0x0F, 0x0F, 0x37, 0x12], 2: [0x0F, 0x0F, 0x37, 0x07], 3: [0x0F, 0x0F, 0x37, 0x28]}
+def tile(i):
+    t = spr[i*16:(i+1)*16]
+    return [[((t[y] >> (7-x)) & 1) | (((t[y+8] >> (7-x)) & 1) << 1) for x in range(8)] for y in range(8)]
+def draw_meta(im, name, ox, oy, pal):
+    v = metas[name]
+    for j in range(0, len(v) - 1, 4):
+        dx, dy, t, a = v[j:j+4]
+        dx = dx - 256 if dx > 127 else dx; dy = dy - 256 if dy > 127 else dy
+        px = tile(t)
+        for y in range(8):
+            for x in range(8):
+                c = px[y][7-x if a & 0x40 else x]
+                if c: im.putpixel((ox+dx+x, oy+dy+y), NES[SP[pal if pal is not None else a & 3][c]])
+def draw_char(im, x, y, style, fr, view, kit):
+    fi = ORDER.index(fr)
+    vname = ['front', 'back', 'sidel', 'sider'][view]
+    dx = hdx[fi] if view != 3 else -hdx[fi]
+    hp = 3 if style in ('mark',) else 2
+    draw_meta(im, 'h_%s_%s' % (style, vname), x + dx, y - 24 + hdy[fi], hp)
+    draw_meta(im, 'b_%s_%d' % (fr, 1 if view == 3 else 0), x, y - 8, kit)
+STY = ['mike','bryan','nate','mark','jaimie','chris','michelle','goalie','ref']
+FR = [('stand',0),('stand',1),('sstand',2),('srun1',2),('srun2',2),('run1',0),('run2',0),('kick',2),('slide',2),('fall',2),('celeb',0),('sit',3)]
+W, Hh = 34, 34
+im = Image.new('RGB', (W * len(FR) + 8, Hh * len(STY) + 8), NES[0x1A])
+for r, st in enumerate(STY):
+    for c, (fr, vw) in enumerate(FR):
+        kit = 0 if r % 2 == 0 else 1
+        if st == 'goalie': kit = 3; fr = 'dive' if fr == 'slide' else fr
+        if st == 'ref': fr = {'stand': 'rstand', 'sstand': 'rstand', 'run1': 'rrun1', 'run2': 'rrun2', 'srun1': 'rrun1', 'srun2': 'rrun2'}.get(fr, 'rstand'); vw = min(vw, 1) if vw < 2 else 0
+        draw_char(im, 4 + c * W + 17, 4 + r * Hh + 30, st, fr, vw, kit)
+im = im.resize((im.width * 4, im.height * 4), Image.NEAREST)
+im.save(sys.argv[1] if len(sys.argv) > 1 else 'shots/sprite_closeup.png')
+print('ok', im.size)

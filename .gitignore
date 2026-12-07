@@ -1,0 +1,6 @@
+work/
+tools/node_modules/
+tools/package-lock.json
+shots/
+*.wav
+__pycache__/

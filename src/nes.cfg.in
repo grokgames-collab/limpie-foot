@@ -1,0 +1,34 @@
+MEMORY {
+    ZP:     file = "", start = $0000, size = $0100, type = rw, define = yes;
+    HEADER: file = %O, start = $0000, size = $0010, fill = yes;
+    PRG0:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG1:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG2:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG3:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG4:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG5:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG6:   file = %O, start = $8000, size = $4000, fill = yes;
+    PRG:    file = %O, start = $C000, size = @PRGSIZE@, fill = yes, define = yes;
+    DMCM:   file = %O, start = @DMCSTART@, size = @DMCSIZE@, fill = yes;
+    VEC:    file = %O, start = $FFFA, size = $0006, fill = yes;
+    CHR:    file = %O, start = $0000, size = $8000, fill = yes;
+    RAM:    file = "", start = $0310, size = $03F0, define = yes;
+}
+SEGMENTS {
+    ZEROPAGE: load = ZP, type = zp;
+    HEADER:   load = HEADER, type = ro;
+    BANK0:    load = PRG0, type = ro, define = yes;
+    BANK1:    load = PRG1, type = ro, define = yes;
+    BANK2:    load = PRG2, type = ro, define = yes;
+    STARTUP:  load = PRG, type = ro, define = yes;
+    LOWCODE:  load = PRG, type = ro, optional = yes;
+    ONCE:     load = PRG, type = ro, optional = yes;
+    INIT:     load = PRG, type = ro, define = yes, optional = yes;
+    CODE:     load = PRG, type = ro, define = yes;
+    RODATA:   load = PRG, type = ro, define = yes;
+    DATA:     load = PRG, run = RAM, type = rw, define = yes;
+    BSS:      load = RAM, type = bss, define = yes;
+    DMC:      load = DMCM, type = ro, align = 64;
+    VECTORS:  load = VEC, type = ro;
+    CHARS:    load = CHR, type = ro;
+}
