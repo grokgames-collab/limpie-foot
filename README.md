@@ -4,17 +4,18 @@ A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNE
 
 **Play in the browser:** https://grokgames-collab.github.io/limpie-foot/
 
-**Downloads (v1.2):**
-- [limpie_foot.nes](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.2/limpie_foot.nes): play it in any NES emulator (FCEUX, Mesen, Nestopia…) or on a flash cart
-- [limpie_foot.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.2/limpie_foot.html): one offline file. Open it in a browser and play (the ROM is embedded byte-for-byte)
+**Downloads (v1.3):**
+- [limpie_foot.nes](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.3/limpie_foot.nes): play it in any NES emulator (FCEUX, Mesen, Nestopia…) or on a flash cart
+- [limpie_foot.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.3/limpie_foot.html): one offline file. Open it in a browser and play (the ROM is embedded byte-for-byte)
 
 ![title](screenshots/03_title_logo.png) ![select](screenshots/07_select_done.png) ![gameplay](screenshots/10_play_dribble.png) ![goal](screenshots/20_goal_scene.png)
 
 ![sprites](screenshots/sprite_closeup.png)
-![dribbling](screenshots/dribble_closeup.png)
+![dribbling](screenshots/dribble_frames.png)
+![in game](screenshots/ingame_closeup.png)
 
 ## The game
-- Two-on-two on a green tennis court. Each side picks **three** characters: the first two play the field and the **third pick is the goalie**, who wears a yellow keeper jersey. When a player is in the penalty box, that team plays with one field player in Barkhamsted, Connecticut. The net is gone but the posts are still there, and a chain-link fence runs all the way round. The goals are taped on the fence at the top and bottom, and the field scrolls vertically. There's no out of bounds: the ball rattles off the fence.
+- Two-on-two on a green tennis court. Each side picks **three** characters: the first two play the field and the **third pick is the goalie**, who wears a white keeper jersey with team-coloured shorts. When a player is in the penalty box, that team plays with one field player in Barkhamsted, Connecticut. The net is gone but the posts are still there, and a chain-link fence runs all the way round. The goals are taped on the fence at the top and bottom, and the field scrolls vertically. There's no out of bounds: the ball rattles off the fence.
 - Characters: Mike, Bryan, Nate, Mark, Jaimie and Chris, plus a secret character, **Michelle**.
 - Two halves. A tie goes to a shootout. Too much rough play starts an Ice Hockey-style brawl, and the loser is walked to the penalty box.
 - 1 player vs CPU, or 2 players.
@@ -50,6 +51,12 @@ Requires cc65, Python 3 (numpy, Pillow) and espeak-ng. Run `src/build.sh` to pro
 The HTML uses the [jsnes](https://github.com/bfirsh/jsnes) emulator (Apache-2.0) with the FCEUX default NES palette.
 
 ## Changes
+- **v1.3:**
+  - Proper kits: team-coloured jersey with a black waistband, then **white shorts**, two 3px legs with a gap, skin knees, white socks and black cleats, in every view and frame.
+  - How it works: the body is now 16x16, and its bottom tiles use a separate sprite palette from the jersey tiles.
+  - Keepers swap the two palettes, so they wear a white jersey with shorts in their team colour.
+  - The dribbled ball keeps a 1–3px gap in front of the feet in every direction.
+  - Mark is now pale blonde: the yellow sprite colour was used for the white shorts.
 - **v1.2:**
   - 2v2, with the 3rd pick as the goalie.
   - New players with shorts and separate legs.

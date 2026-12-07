@@ -16,7 +16,7 @@ _debug_cmd   = $0302
 .exportzp _mv_e, _mv_tx, _mv_ty, _mv_spd, _mv_mx, _mv_my
 .import _px, _py, _pacc, _pmove, _pfx, _pfy, _pdir
 .import _frame_hdx, _frame_hdy, _head_meta, _style_pal, _body_meta
-.exportzp _spr_x, _spr_y, _spr_ptr, _spr_attr, _spr_tile, _oam_i
+.exportzp _spr_x, _spr_y, _spr_ptr, _spr_attr, _spr_tile, _oam_i, _spr_alt
 .export _pad, _padnew, _vbuf, _vbuf_len, _vbuf_lock, _pal_buf, _pal_dirty
 .export _ppu_wait_nmi, _ppu_off, _ppu_on, _vram_adr, _vram_put, _vram_unrle, _vram_str
 .export _vram_unrle_far, _prg_bank, _pad_poll_all, _oam_meta, _oam_spr, _oam_clear, _oam_hide_rest, _bank_set, _rand8, _pal_load, _seed_rng
@@ -31,6 +31,8 @@ _spr_x:     .res 1
 _spr_y:     .res 2
 _spr_ptr:   .res 2
 _spr_attr:  .res 1
+_spr_alt:   .res 1   ; palette for metasprite entries flagged with attr bit 2 (shorts/socks)
+mattr:      .res 1
 _spr_tile:  .res 1
 _oam_i:     .res 1
 oam_full:   .res 1
@@ -436,8 +438,7 @@ _oam_meta:
   lda (_spr_ptr),y
   sta $0201,x
   iny
-  lda (_spr_ptr),y
-  ora _spr_attr
+  jsr meta_attr
   sta $0202,x
   iny
   inx
@@ -494,8 +495,7 @@ _oam_meta:
   lda (_spr_ptr),y
   sta $0201,x
   iny
-  lda (_spr_ptr),y
-  ora _spr_attr
+  jsr meta_attr
   sta $0202,x
   iny
   lda mtx
@@ -515,6 +515,24 @@ _oam_meta:
   iny
   jmp @loop
 
+; entry attr -> OAM attr.  Bit 2 set: use spr_alt as the palette (keeps flip bits and spr_attr priority)
+meta_attr:
+  lda (_spr_ptr),y
+  and #$04
+  bne @alt
+  lda (_spr_ptr),y
+  ora _spr_attr
+  rts
+@alt:
+  lda (_spr_ptr),y
+  and #$C0
+  ora _spr_alt
+  sta mattr
+  lda _spr_attr
+  and #$20
+  ora mattr
+  rts
+
 _draw_char_g:
   ldx _dc_fr
   lda _frame_hdx,x
@@ -530,7 +548,7 @@ _draw_char_g:
   sta _spr_x
   lda _frame_hdy,x
   sec
-  sbc #27
+  sbc #30
   clc
   adc _dc_y
   sta _spr_y
@@ -556,7 +574,7 @@ _draw_char_g:
   sta _spr_x
   lda _dc_y
   sec
-  sbc #11
+  sbc #16
   sta _spr_y
   lda _dc_y+1
   sbc #0

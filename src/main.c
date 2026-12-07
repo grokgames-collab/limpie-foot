@@ -158,7 +158,9 @@ void draw_ent(unsigned char e)
         fr = pmove[e] ? (anim ? FR_RRUN1 : FR_RRUN2) : FR_RSTAND;
     }
     dc_x = px[e]; dc_y = sy; dc_style = pstyle[e]; dc_fr = fr; dc_view = view; dc_pal = e < 3 ? 0 : e < 6 ? 1 : 3;
+    if (e == GK0) spr_alt = 0; else if (e == GK1) spr_alt = 1;   /* keeper: white top, team shorts */
     draw_char_g();
+    spr_alt = 3;
     if (st == S_FALL && (fc & 8)) {
         spr_x = px[e] + 6; spr_y = sy - 18; spr_ptr = ms_star; spr_attr = 3; oam_meta();
     }
@@ -210,7 +212,7 @@ void draw_indicators(void)
         if (!human(t)) continue;
         e = ctrl[t];
         if (e >= 6 || pst[e] == S_HIDE || pst[e] == S_PEN || pst[e] == S_OFF) continue;
-        sy = (int)py[e] - cam_y - 37;
+        sy = (int)py[e] - cam_y - 40;
         if (sy < 8 || sy > 230) continue;
         if (charging[t] && owner == e) {
             lv = charge[t] >> 3; if (lv > 7) lv = 7;
@@ -405,9 +407,10 @@ void select_screen(void)
         /* draw */
         for (s = 0; s < nslot; ++s) {
             pal = 2; fr = FR_STAND;
-            if (picked(0, s)) { pal = (npick[0] == 3 && roster[0][2] == s) ? 3 : 0; fr = FR_CELEB; }
-            else if (picked(1, s)) { pal = (npick[1] == 3 && roster[1][2] == s) ? 3 : 1; fr = FR_CELEB; }
+            if (picked(0, s)) { pal = (npick[0] == 3 && roster[0][2] == s) ? 3 : 0; fr = FR_CELEB; if (pal == 3) spr_alt = 0; }
+            else if (picked(1, s)) { pal = (npick[1] == 3 && roster[1][2] == s) ? 3 : 1; fr = FR_CELEB; if (pal == 3) spr_alt = 1; }
             draw_char(slot_x[s], slot_y[s], s, fr, 0, pal);
+            spr_alt = 3;
         }
         for (team = 0; team < 2; ++team) {
             if (npick[team] >= 3 && team == 1 && !players2) continue;
@@ -791,9 +794,9 @@ void update_ball(void)
         ph = pmove[owner] ? ((fc >> 2) & 3) : 0;
         push = ph == 3 ? 1 : ph;                       /* 0,1,2,1 dribble touch */
         ox = px[owner]; oy = py[owner];
-        if (pfy[owner] > 0) { oy += 9 + push; ox += pfx[owner] * 6; }
-        else if (pfy[owner] < 0) { oy -= 1 + push; ox += pfx[owner] < 0 ? -10 : 10; }
-        else { ox += pfx[owner] * (11 + push); oy += 1; }
+        if (pfy[owner] > 0) { oy += 10 + push; ox += pfx[owner] * 6; }
+        else if (pfy[owner] < 0) { oy -= 1; ox += pfx[owner] < 0 ? -13 - push : 13 + push; }
+        else { ox += pfx[owner] * (13 + push); oy += 1; }
         if (ox < 20) ox = 20; if (ox > 236) ox = 236;
         if (oy < 36) oy = 36; if (oy > 444) oy = 444;
         bx = (unsigned int)ox << 4;
@@ -1330,6 +1333,7 @@ unsigned char match(void)
 void main(void)
 {
     unsigned char w;
+    spr_alt = 3;
     ppu_mask_v = 0x1E;
     while (1) {
         prg_bank(1);

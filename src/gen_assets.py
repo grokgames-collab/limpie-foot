@@ -220,7 +220,7 @@ def big_letters(img, x, y, s, scale, body=2, hi=3, lo=1, ball=False):
 SPR = TileSet()
 spr_tiles_used = []
 
-def parse_art(rows, mapping={'.':0,'K':1,'S':2,'J':3,'Y':3,'H':3}):
+def parse_art(rows, mapping={'.':0,'K':1,'S':2,'J':3,'Y':3,'H':3,'W':3}):
     h = len(rows); w = max(len(r) for r in rows)
     a = np.zeros((h, w), np.uint8)
     for y, r in enumerate(rows):
@@ -258,13 +258,17 @@ BODY_ORDER = ['stand','run1','run2','sstand','srun1','srun2','kick','slide','fal
               'rstand','rrun1','rrun2']
 
 def body_art(name):
-    if name.startswith('r') and name[1:] in BODY:   # referee: striped
-        a = parse_art(BODY[name[1:]])
+    """returns (pixels, altmask) where altmask marks W (shorts/socks) pixels"""
+    base = name[1:] if (name.startswith('r') and name[1:] in BODY) else name
+    rows = BODY[base]
+    a = parse_art(rows)
+    w = np.array([[ch == 'W' for ch in r.ljust(16, '.')] for r in rows])
+    jm = np.array([[ch == 'J' for ch in r.ljust(16, '.')] for r in rows])
+    if base != name:       # referee: black/white striped shirt, white shorts
         for x in range(16):
-            col = a[:, x]
-            col[col == 3] = 2 if x % 2 == 0 else 1
-        return a
-    return parse_art(BODY[name])
+            col = a[:, x]; m = jm[:, x]
+            col[m] = 3 if x % 2 == 0 else 1
+    return a, w, jm
 
 STYLES = ['mike','bryan','nate','mark','jaimie','chris','michelle','ref','hero','hero2']
 STYLE_PAL = [0]*len(STYLES)   # palettes live in the metasprite entries now
@@ -300,22 +304,38 @@ for si, st in enumerate(STYLES):
         nm = 'h_%s_%s' % (st, v)
         if st == 'mark':
             hair = np.where(a == 3, 3, 0).astype(a.dtype)
+            # blonde on a black/skin/white palette: white hair with a skin-tone checker on the lower locks
+            yy, xx = np.indices(hair.shape)
+            hair[(hair == 3) & ((xx + yy) % 2 == 0) & (yy >= 2)] = 2
             face = np.where(a == 3, 0, a).astype(a.dtype)
             meta_from_art(nm + '_hair', hair, -8, 0, 3, flip=(v == 'sider'))
             meta_from_art(nm, face, -8, 0, 2, flip=(v == 'sider'))
             meta_src[nm] = meta_src.pop(nm + '_hair') + meta_src[nm]
         else:
             meta_from_art(nm, a, -8, 0, 2, flip=(v == 'sider'))
+def meta_body(name, a, altm, jm, flip):
+    ent = []
+    for r in range(2):
+        for c in range(2):
+            t = a[r*8:r*8+8, c*8:c*8+8]
+            if not t.any(): continue
+            wa = altm[r*8:r*8+8, c*8:c*8+8].any(); ja = jm[r*8:r*8+8, c*8:c*8+8].any()
+            assert not (wa and ja), (name, r, c, 'tile mixes jersey and shorts')
+            pal = 0x04 if wa else 0            # bit 2 = draw with the alt (shorts) palette
+            tid = SPR.add(t)
+            dx = -8 + ((1 - c) if flip else c) * 8
+            ent.append((dx, r*8, tid, pal | (0x40 if flip else 0)))
+    meta_src[name] = ent
 for bn in BODY_ORDER:
-    a = body_art(bn)
-    if a.shape[0] < 16: a = np.vstack([a, np.zeros((16 - a.shape[0], 16), a.dtype)])
-    meta_from_art('b_%s_0' % bn, a, -8, 0, 0)
-    meta_from_art('b_%s_1' % bn, a, -8, 0, 0, flip=True)
+    a, altm, jm = body_art(bn)
+    assert a.shape == (16, 16), (bn, a.shape)
+    meta_body('b_%s_0' % bn, a, altm, jm, False)
+    meta_body('b_%s_1' % bn, a, altm, jm, True)
 
 # small sprites
 SMALL = {
-'ball0': ["..KKKK..",".KSSSSK.","KSSKKSSK","KSKKKKSK","KSSKKSSK","KKSSSSKK",".KSKKSK.","..KKKK.."],
-'ball1': ["..KKKK..",".KKSSKK.","KSSSSSSK","KSSKKSSK","KSKKKKSK","KSSKKSSK",".KSSSSK.","..KKKK.."],
+'ball0': ["..KKKK..",".KJJJJK.","KJJKKJJK","KJKKKKJK","KJJKKJJK","KKJJJJKK",".KJKKJK.","..KKKK.."],
+'ball1': ["..KKKK..",".KKJJKK.","KJJJJJJK","KJJKKJJK","KJKKKKJK","KJJKKJJK",".KJJJJK.","..KKKK.."],
 'shadow':["..KKKK..",".KKKKKK.","..KKKK..","........","........","........","........","........"],
 'star':  ["...J....","...J....","JJJJJJJ.",".JJJJJ..","..JJJ...",".JJ.JJ..","J.....J.","........"],
 'fist':  [".KKKK...","KSSSSK..","KSKSKSK.","KSSSSSK.","KSSSSSK.",".KSSSK..","..KKK...","........"],
@@ -328,7 +348,7 @@ for k, rows in SMALL.items():
 BIGBALL_J = [".....KKKKKK.....","...KKJJJJJJKK...","..KJSJJKKJJJJK..",".KJSJJKKKKJJJJK.",".KJJJJKKKKJJJJK.",
  "KJKKJJJKKJJJKKJK","KKKKJJJJJJJJKKKK","KKKJJJJJJJJJJKKK","KJJJJJJJJJJJJJJK","KJJJJKKJJKKJJJJK","KJJJKKKKKKKKJJJK",
  ".KJJKKKKKKKKJJK.",".KJJJKKKKKKJJJK.","..KJJJJJJJJJJK..","...KKJJJJJJKK...",".....KKKKKK....."]
-BIGBALL = [r.replace('S', '.').replace('J', 'S') for r in BIGBALL_J]
+BIGBALL = [r.replace('S', 'J') for r in BIGBALL_J]   # white = colour 3 of sprite palette 3
 meta_from_art('bigball', parse_art(BIGBALL), -8, -8, 0)
 # power bar levels 1..8
 BAR = []
@@ -579,7 +599,7 @@ NT['bridge'] = screen_to_nt(banks[2], img, pm)[0]
 print('bank2 tiles', banks[2].count(), 'bank3', banks[3].count(), file=sys.stderr)
 
 # ---------- palettes (32 bytes each)
-SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x07, 0x0F,0x0F,0x30,0x28]
+SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x07, 0x0F,0x0F,0x38,0x30]   # SP3: black/light skin+blonde/white (shorts, ball, ref, GK jersey)
 def P(bg): 
     b = []
     for p in bg: b += p

@@ -22,6 +22,8 @@ extern const unsigned char* spr_ptr;
 #pragma zpsym("spr_y")
 #pragma zpsym("spr_ptr")
 #pragma zpsym("spr_attr")
+extern unsigned char spr_alt;
+#pragma zpsym("spr_alt")
 #pragma zpsym("spr_tile")
 #pragma zpsym("oam_i")
 extern unsigned char dc_x, dc_style, dc_fr, dc_view, dc_pal;

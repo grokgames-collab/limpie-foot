@@ -232,35 +232,159 @@ def make_head(style, view, wind=0):
                 if res[y, x] == 0: res[y, x] = 1
     return res
 
-LEGS = ["...KKKKKKKKKK...",   # shorts (black) to mid-thigh
-        "...KKKK..KKKK...",   # shorts split: two legs
-        "...KSSK..KSSK...",   # knees
-        "...KSSK..KSSK...",   # shins
-        "...KJJK..KJJK...",   # socks (kit colour)
-        "..KKKKK..KKKKK.."]   # cleats
+# ---- bodies (16x16): rows 0-7 = torso tiles (team palette: K outline, S skin, J jersey),
+# rows 8-15 = leg tiles drawn with the ALT palette (K outline, S skin, W shorts/socks = white).
+# Goalies swap the two palettes: white jersey on top, team-colour shorts below.
+# A tile may hold J or W but never both (checked in gen_assets).
+TORSO_F = ["................","................",
+           "....KKJJJJKK....",
+           "..KKJJJJJJJJKK..",
+           ".KJJKJJJJJJKJJK.",
+           ".KSKJJJJJJJJKSK.",
+           ".KSKJJJJJJJJKSK.",
+           ".KKKKKKKKKKKKKK."]
+LEGS_F = ["...KWWWWWWWWK...",
+          "..KWWWWWWWWWWK..",
+          "..KWWWWKKWWWWK..",
+          "..KSSSK..KSSSK..",
+          "..KSSSK..KSSSK..",
+          "..KWWWK..KWWWK..",
+          "..KWWWK..KWWWK..",
+          ".KKKKKK..KKKKKK."]
+LEGS_R1 = ["...KWWWWWWWWK...",
+           "..KWWWWWWWWWWK..",
+           "..KWWWWKKWWWWK..",
+           "..KSSSK..KSSSK..",
+           "..KSSSK..KWWWK..",
+           "..KWWWK.KKKKKK..",
+           "..KWWWK.........",
+           ".KKKKKK........."]
+LEGS_R2 = [r[::-1] for r in LEGS_R1]
+TORSO_R1 = TORSO_F[:5] + [".KSKJJJJJJJJKKK.", ".KSKJJJJJJJJKSK.", ".KKKKKKKKKKKKSK."]
+TORSO_R2 = [r[::-1] for r in TORSO_R1]
+# side view (facing left)
+TORSO_S = ["................","................",
+           ".....KKJJJK.....",
+           "....KJJJJJJK....",
+           "....KJKKJJJK....",
+           "....KJSSKJJK....",
+           "....KJSSKJJK....",
+           "....KKKKKKKK...."]
+TORSO_SR1 = TORSO_S[:4] + ["...KSSKJJJJK....", "...KKKJJJJJK....", "....KJJJJJJK....", "....KKKKKKKK...."]
+TORSO_SR2 = TORSO_S[:4] + ["....KJJJJKSSK...", "....KJJJJKKKK...", "....KJJJJJJK....", "....KKKKKKKK...."]
+LEGS_S = ["....KWWWWWWK....",
+          "....KWWWWWWK....",
+          "...KWWWKKWWWK...",
+          "...KSSSKKSSSK...",
+          "...KSSSKKSSSK...",
+          "...KWWWKKWWWK...",
+          "...KWWWKKWWWK...",
+          "..KKKKKKKKKKK..."]
+LEGS_SR1 = ["....KWWWWWWK....",
+            "...KWWWWWWWWK...",
+            "..KWWWK..KWWWK..",
+            ".KSSSK....KSSSK.",
+            "KSSSK......KSSSK",
+            "KWWWK......KWWWK",
+            "KWWWK.....KKWWWK",
+            "KKKKKK....KKKKK."]
+LEGS_SR2 = ["....KWWWWWWK....",
+            "....KWWWWWWK....",
+            "....KWWWKWWWK...",
+            "...KSSSKKSSSK...",
+            "...KSSSK.KSSSK..",
+            "..KWWWK..KWWWK..",
+            ".KKWWWK..KWWWK..",
+            ".KKKKK...KKKKKK."]
+LEGS_KICK = ["....KWWWWWWK....",
+             "KKKKKKKWWWWK....",
+             "KKWWKSSSKWWK....",
+             "KKWWKSSSKWWK....",
+             "KKKKKKKKKSSK....",
+             ".......KSSSK....",
+             ".......KWWWK....",
+             "......KKKKKK...."]
+TORSO_KICK = TORSO_S[:4] + ["....KJJJJJJJSSK.", "....KJJJJJJJKKK.", "....KJJJJJJK....", "....KKKKKKKK...."]
+TORSO_CELEB = ["KSK..........KSK",
+               "KSK..........KSK",
+               "KJJK.KKJJKK.KJJK",
+               ".KJJKJJJJJJKJJK.",
+               "..KKJJJJJJJJKK..",
+               "...KJJJJJJJJK...",
+               "...KJJJJJJJJK...",
+               "..KKKKKKKKKKKK.."]
+# slide (facing left): legs tiles = left half, torso tiles = right half
+SLIDE = ["................",
+         "................",
+         "........KKKKJJK.",
+         "........KJJJJJJK",
+         "........KSKJJJJK",
+         ".......KSSKJJJJK",
+         "........KKJJJJJK",
+         "........KKKKKKKK",
+         ".KKKKKKKKWWWWWK.",
+         "KKWWKSSSSKWWWWK.",
+         "KKWWKSSSSKWWWWK.",
+         "KKKKKKKKKKWWWK..",
+         ".......KSSSK....",
+         ".......KWWWK....",
+         "......KKKKKK....",
+         "................"]
+# fall: lying on the back, head to the right; legs = left tiles, torso = right tiles
+FALL = ["................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        ".KKK............",
+        "KWWWK...........",
+        "KWWWK...........",
+        ".KSSSK..KKKKKKK.",
+        "..KSSSKKKJJJJJJK",
+        "...KWWWWKSJJJJJK",
+        "...KWWWWKSJJJJJK",
+        "....KKKKKKKKKKKK",
+        "................",
+        "................"]
+# dive (goalie, facing left, arms forward): torso = left tiles, legs = right tiles
+DIVE = ["................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "KK.KKKKK........",
+        "SSKJJJJJKWWWKKK.",
+        "KKKJJJJJKWWWKSSK",
+        "...KKKKKKWWWKSSK",
+        "........KKKKKWWK",
+        "............KKKK",
+        "................",
+        "................"]
+LEGS_SIT = ["..KKKKKKKK......",
+            ".KSSSKWWWWK.....",
+            ".KSSSKWWWWK.....",
+            ".KSSSKKKKK......",
+            ".KSSSK..........",
+            ".KWWWK..........",
+            ".KWWWK..........",
+            "KKKKKK.........."]
 BODY = {
-'stand': ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KSKJJJJJJJJKSK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK.."] + LEGS,
-'run1':  ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KSKJJJJJJJJKKK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK..",
-          "...KKKKKKKKKK...","...KKKK..KKKK...","...KSSK..KSSK...","...KSSK..KJJK...","...KJJK..KKKKK..","..KKKKK........."],
-'run2':  ["....KKJJJJKK....","..KKJJJJJJJJKK..",".KKKJJJJJJJJKSK.",".KSKJJJJJJJJKSK.","..KKJJJJJJJJKK..",
-          "...KKKKKKKKKK...","...KKKK..KKKK...","...KSSK..KSSK...","...KJJK..KSSK...","..KKKKK..KJJK...",".........KKKKK.."],
-'sstand':[".....KKJJJK.....","....KJJJJJJK....","....KJSSJJJK....","....KJSSJJJK....","....KJJJJJJK....",
-          "....KKKKKKKK....","....KKK..KKK....","....KSK..KSK....","....KSK..KSK....","....KJK..KJK....","...KKKK.KKKK...."],
-'srun1': [".....KKJJJK.....","....KJJJJJJK....","...KSSJJJJJK....","...KKKJJJJJK....","....KJJJJJJK....",
-          "....KKKKKKKK....","...KKKK.KKKK....","..KSSK...KSSK...",".KSSK.....KSSK..",".KJJK.....KJJK..","KKKK.......KKK.."],
-'srun2': [".....KKJJJK.....","....KJJJJJJK....","....KJJJJJSSK...","....KJJJJJKKK...","....KJJJJJJK....",
-          "....KKKKKKKK....","....KKK..KKK....","...KSSK..KSK....","...KSK...KSSK...","..KJJK...KJJK...","..KKKK...KKKK..."],
-'kick':  [".....KKJJJK.....","....KJJJJJJK....","....KJJJJJJJSSK.","....KJJJJJJJKKK.","....KJJJJJJK....",
-          "....KKKKKKKK....","KKKKKKKK.KKK....","KJJKSSSK.KSK....","KKKKKKK..KSK....",".........KJK....","........KKKK...."],
-'slide': ["................","................","................","................","..........KKJJK.",".........KJJJJJK",
-          "...KKKKKKKKJJJJK","KKKSSSSSKKKKKKK.","KJJKKKKKKSSSK...","KKKK.....KJJK...","........KKKK...."],
-'fall':  ["................","................","................","................","................","..KK......KKKK..",
-          ".KJJK.....KJJJK.","..KSSKKKKKKJJJJK","...KSSKJJJJJJJK.","....KKKKKKKKKK..","................"],
-'sit':   [".....KKJJJK.....","....KJJJJJJK....","....KJSSJJJK....","....KJSSJJJK....","....KJJJJJJK....",
-          "...KKKKKKKKK....","..KSSSSKKKKK....","..KKKKSK........",".....KSK........",".....KJK........","....KKKK........"],
-'celeb': ["KSK.KKJJJJKK.KSK","KSKKJJJJJJJJKKSK",".KKJJJJJJJJJJKK.","...KJJJJJJJJK...","...KKJJJJJJKK..."] + LEGS,
-'dive':  ["................","................","................","................","KK..KKKKKKK.....",
-          "SSKKJJJJJJJKKKK.","KKKJJJJJJJJKKKKK","...KKKKKKKKKSSSK","...........KJJKK","...........KKKK.","................"],
+'stand': TORSO_F + LEGS_F,
+'run1':  TORSO_R1 + LEGS_R1,
+'run2':  TORSO_R2 + LEGS_R2,
+'sstand': TORSO_S + LEGS_S,
+'srun1': TORSO_SR1 + LEGS_SR1,
+'srun2': TORSO_SR2 + LEGS_SR2,
+'kick':  TORSO_KICK + LEGS_KICK,
+'slide': SLIDE,
+'fall':  FALL,
+'sit':   TORSO_S + LEGS_SIT,
+'celeb': TORSO_CELEB + LEGS_F,
+'dive':  DIVE,
 }
 BODY_HEAD = {'stand':(0,0),'run1':(0,1),'run2':(0,1),'sstand':(0,0),'srun1':(0,1),'srun2':(0,1),
-             'kick':(1,0),'slide':(4,11),'fall':(6,14),'sit':(0,2),'celeb':(0,0),'dive':(-9,12)}
+             'kick':(1,0),'slide':(4,0),'fall':(15,13),'sit':(0,1),'celeb':(0,0),'dive':(-12,14)}
