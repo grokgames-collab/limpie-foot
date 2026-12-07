@@ -33,6 +33,8 @@ _spr_ptr:   .res 2
 _spr_attr:  .res 1
 _spr_alt:   .res 1   ; palette for metasprite entries flagged with attr bit 2 (shorts/socks)
 mattr:      .res 1
+wait_fc:    .res 1
+oam_ready:  .res 1
 _spr_tile:  .res 1
 _oam_i:     .res 1
 oam_full:   .res 1
@@ -146,10 +148,15 @@ nmi:
   pha
   lda ppu_on_flag
   beq @sound
+  lda oam_ready          ; only DMA a finished OAM page: a lag frame keeps the last complete one
+  beq @nodma
   lda #0
   sta $2003
   lda #2
   sta $4014
+  lda #0
+  sta oam_ready
+@nodma:
   lda _vbuf_lock
   bne @novb
   ldx #0
@@ -212,10 +219,19 @@ irq:
   rti
 
 .segment "CODE"
-_ppu_wait_nmi:
+_ppu_wait_nmi:          ; also counts lag: main loop took more than one frame since the last wait
   lda _fc
+  cmp wait_fc
+  beq @ok
+  inc $0304              ; lag frame counter (debug/verification)
+@ok:
+  inc $0303              ; frames completed by the main loop
+  ldx #1
+  stx oam_ready
 @w: cmp _fc
   beq @w
+  lda _fc
+  sta wait_fc
   rts
 
 _ppu_off:
@@ -533,6 +549,99 @@ meta_attr:
   ora mattr
   rts
 
+; ---- depth order for the 9 match entities (front-most = lowest on screen first) ----
+; key = py>>1 | 1 (0 = hidden/off); one bubble pass per frame; dnum = visible count;
+; dcrowd = 1 when 5 visible entities fall within 32px vertically (more than 8 sprites on a line)
+.export _depth_sort, _dord, _dnum, _dcrowd
+.import _py, _pst
+.segment "BSS"
+_dord:   .res 9
+_dnum:   .res 1
+_dcrowd: .res 1
+dkey:    .res 9
+dtmp:    .res 1
+.segment "CODE"
+_depth_init:
+.export _depth_init
+  ldx #8
+@i: txa
+  sta _dord,x
+  dex
+  bpl @i
+  rts
+_depth_sort:
+  ldx #8
+@k: lda _pst,x
+  cmp #6
+  beq @z
+  cmp #9
+  beq @z
+  txa
+  asl a
+  tay
+  lda _py+1,y
+  lsr a
+  lda _py,y
+  ror a
+  ora #1
+  sta dkey,x
+  jmp @n
+@z: lda #0
+  sta dkey,x
+@n: dex
+  bpl @k
+  ldx #0
+@b: ldy _dord,x
+  lda dkey,y
+  sta dtmp
+  ldy _dord+1,x
+  lda dkey,y
+  cmp dtmp
+  bcc @nx
+  beq @nx
+  lda _dord,x
+  sta dtmp
+  tya
+  sta _dord,x
+  lda dtmp
+  sta _dord+1,x
+@nx: inx
+  cpx #8
+  bne @b
+  ldx #0
+@c: ldy _dord,x
+  lda dkey,y
+  beq @cd
+  inx
+  cpx #9
+  bne @c
+@cd: stx _dnum
+  lda #0
+  sta _dcrowd
+  ldx #0
+@cr: txa
+  clc
+  adc #4
+  cmp _dnum
+  bcs @done
+  ldy _dord,x
+  lda dkey,y
+  sta dtmp
+  ldy _dord+4,x
+  lda dkey,y
+  eor #$FF
+  sec
+  adc dtmp
+  cmp #16
+  bcs @nc
+  lda #1
+  sta _dcrowd
+  rts
+@nc: inx
+  jmp @cr
+@done:
+  rts
+
 _draw_char_g:
   ldx _dc_fr
   lda _frame_hdx,x
@@ -548,7 +657,7 @@ _draw_char_g:
   sta _spr_x
   lda _frame_hdy,x
   sec
-  sbc #30
+  sbc #32
   clc
   adc _dc_y
   sta _spr_y

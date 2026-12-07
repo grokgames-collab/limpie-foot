@@ -27,10 +27,21 @@ sfxh:  .res 4
 sfxn:  .res 4      ; frames remaining (index by channel; only 1 and 3 used)
 sfx_pending: .res 1
 mus_on: .res 1
+mus_req: .res 1    ; $FF = none
+voc_req: .res 1    ; $FF = none
+sfx_q:  .res 4
+sfx_w:  .res 1      ; written only by main
+sfx_r:  .res 1      ; written only by NMI
 cur_song: .res 1
 
 .segment "CODE"
 snd_init:
+  lda #$FF
+  sta mus_req
+  sta voc_req
+  lda #0
+  sta sfx_w
+  sta sfx_r
   lda #$0F
   sta $4015
   lda #$08
@@ -68,8 +79,40 @@ silence:
   sta $400B
   rts
 
-; A = song number
+; ---- main-loop API: just queue the request (NMI-safe) ----
 _music_play:
+  sta mus_req
+  rts
+_sfx_play:
+  ldx sfx_w
+  sta sfx_q,x
+  inx
+  txa
+  and #3
+  cmp sfx_r
+  beq @full           ; queue full: drop
+  sta sfx_w
+@full:
+  rts
+_voice_play:
+  sta voc_req
+  rts
+_voice_busy:
+  lda voc_req
+  cmp #$FF
+  bne @busy
+  lda $4015
+  and #$10
+  ldx #0
+  rts
+@busy:
+  lda #1
+  ldx #0
+  rts
+
+; ---- the real work, called from snd_update (NMI) only ----
+; A = song number
+do_music_play:
   pha
   lda #0
   sta mus_on
@@ -114,7 +157,7 @@ _music_play:
   rts
 
 ; A = sfx number
-_sfx_play:
+do_sfx_play:
   asl a
   tax
   lda _sfx_table,x
@@ -139,7 +182,7 @@ _sfx_play:
   rts
 
 ; A = voice number
-_voice_play:
+do_voice_play:
   tax
   lda #$0F
   sta $4015
@@ -155,13 +198,36 @@ _voice_play:
   sta $4015
   rts
 
-_voice_busy:
-  lda $4015
-  and #$10
-  ldx #0
-  rts
+
 
 snd_update:
+  lda mus_req
+  cmp #$FF
+  beq @nomus
+  ldx #$FF
+  stx mus_req
+  jsr do_music_play
+@nomus:
+  lda voc_req
+  cmp #$FF
+  beq @novoc
+  ldx #$FF
+  stx voc_req
+  jsr do_voice_play
+@novoc:
+  ldx sfx_r
+  cpx sfx_w
+  beq @nosfx
+  lda sfx_q,x
+  pha
+  inx
+  txa
+  and #3
+  sta sfx_r
+  pla
+  jsr do_sfx_play
+  jmp @novoc
+@nosfx:
   lda mus_on
   beq @sfx
   ldx #0

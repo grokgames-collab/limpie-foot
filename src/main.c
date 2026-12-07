@@ -55,6 +55,10 @@ unsigned char hud_mode;          /* 0 = match clock, 1 = shootout */
 unsigned char so[2], so_done;
 unsigned char kpause, cpu_react, prev_owner;
 char line[34];
+unsigned char q8;
+extern unsigned char dord[9], dnum, dcrowd;
+void depth_sort(void);
+void depth_init(void);
 
 /* ------------------------------------------------------------ helpers */
 #define AD8(a,b) ((a) > (b) ? (a) - (b) : (b) - (a))
@@ -198,10 +202,10 @@ void draw_hud(void)
     spr_char(16, 14, '0' + (score[0] > 9 ? 9 : score[0]), 0);
     spr_char(24, 14, '-', 3);
     spr_char(32, 14, '0' + (score[1] > 9 ? 9 : score[1]), 1);
-    spr_char(208, 14, '0' + clk_m, 3);
-    spr_char(216, 14, ':', 3);
-    spr_char(224, 14, '0' + clk_s10, 3);
-    spr_char(232, 14, '0' + clk_s1, 3);
+    spr_char(208, 218, '0' + clk_m, 3);
+    spr_char(216, 218, ':', 3);
+    spr_char(224, 218, '0' + clk_s10, 3);
+    spr_char(232, 218, '0' + clk_s1, 3);
 }
 
 void draw_indicators(void)
@@ -225,16 +229,20 @@ void draw_indicators(void)
 
 void draw_all(void)
 {
-    unsigned char q, e;
-    draw_hud();
-    draw_indicators();
-    draw_ball();                 /* first = highest sprite priority, never dropped */
-    if (++rot >= 9) rot = 0;
-    e = rot;
-    for (q = 0; q < 9; ++q) {
-        draw_ent(e);
-        if (++e >= 9) e = 0;
+    /* Players are drawn front-to-back (lowest on screen first) so overlaps are stable. Only when
+       5+ players share a 32px band (more than 8 sprites on a scanline) is the order rotated, so the
+       dropped sprites flicker instead of vanishing. HUD and arrows go last (lowest priority). */
+    unsigned char q, j;
+    draw_ball();
+    depth_sort();                       /* asm: dord[] front-to-back, dnum visible, dcrowd */
+    if (dcrowd) { if (++rot >= dnum) rot = 0; } else rot = 0;
+    j = rot;
+    for (q = 0; q < dnum; ++q) {
+        draw_ent(dord[j]);
+        if (++j >= dnum) j = 0;
     }
+    draw_indicators();
+    draw_hud();
 }
 
 /* ------------------------------------------------------------ screens */
@@ -269,9 +277,16 @@ void wait_or_start(unsigned char n, unsigned char minf)
 }
 
 #pragma code-name (push, "BANK1")
+void title_reveal(void)
+{
+    pal_load(pal_title);
+    cam_y = 0; set_scroll();
+}
+
 void title_screen(void)
 {
-    unsigned char t, stage, sel, hero;
+    unsigned char t, stage, sel, hero, k, fr;
+    int bxs, bys;
     gstate_pub = G_TITLE;
     ppu_off();
     bank_set(1);
@@ -279,16 +294,37 @@ void title_screen(void)
     vram_adr(0x2800); vram_unrle_far(nt_title_b);
     put_str(2, 27, "@2026 LIMPIE CO.");
     pal_load(pal_title);
+    for (k = 5; k < 8; ++k) pal_buf[k] = pal_buf[0];     /* logo (BG palette 1) hidden until the kick */
+    pal_dirty = 1;
     cam_y = 240; set_scroll();
     ppu_on();
     music_play(SONG_TITLE);
-    t = 0; stage = 0; sel = 0;
+    t = 0; stage = 0; sel = 0; k = 0;
     while (1) {
         ++t;
-        if (stage == 0) {
+        fr = FR_STAND;
+        if (stage == 0) {                                     /* pan up the building */
             if (t > 40 && cam_y > 0) { --cam_y; set_scroll(); }
-            if (padnew[0] & PAD_START) { cam_y = 0; set_scroll(); }
-            if (cam_y == 0) { stage = 1; t = 0; }
+            if (padnew[0] & PAD_START) { title_reveal(); stage = 1; t = 0; }
+            else if (cam_y == 0) { stage = 3; k = 0; }
+        } else if (stage == 3) {                              /* hero on the roof kicks the ball at the camera */
+            ++k;
+            if (k >= 18 && k < 30) fr = FR_RUN1;
+            if (k == 22) sfx_play(SFX_KICK);
+            if (k < 22) { bxs = 210; bys = 136; }
+            else {
+                q8 = k - 22;                                   /* 0..47: ball flies at the viewer */
+                bxs = 210 - ((int)q8 * 82) / 48;
+                bys = 136 - ((int)q8 * 24) / 48 - (int)((q8 * (48 - q8)) >> 5);
+            }
+            if (k >= 70) {                                    /* impact: white flash, then the logo */
+                if (k == 70) sfx_play(SFX_FENCE);
+                for (q8 = 0; q8 < 32; q8 += 4) pal_buf[q8] = 0x30;
+                for (q8 = 1; q8 < 16; ++q8) if (q8 & 3) pal_buf[q8] = 0x30;
+                pal_dirty = 1;
+                if (k >= 76) { title_reveal(); stage = 1; t = 0; }
+            }
+            if (padnew[0] & PAD_START) { title_reveal(); stage = 1; t = 0; }
         } else if (stage == 1) {
             if ((t & 31) == 1) vb_text(NTADR(3, 21), "PRESS START");
             if ((t & 31) == 17) vb_text(NTADR(3, 21), "           ");
@@ -304,10 +340,19 @@ void title_screen(void)
             if (padnew[0] & (PAD_START | PAD_A)) { players2 = sel; sfx_play(SFX_PICK); break; }
             spr_x = 18; spr_y = 168 + (sel << 4); spr_tile = '>'; spr_attr = 0; oam_spr();
         }
+        if (stage == 3 && k >= 22 && k < 70) {                /* growing ball, drawn in front of the hero */
+            q8 = k - 22;
+            spr_x = (unsigned char)bxs; spr_y = bys; spr_attr = 3;
+            spr_ptr = q8 < 12 ? ms_ball0 : q8 < 24 ? ms_bigball : q8 < 36 ? ms_ball32 : ms_ball48;
+            if (q8 < 12) spr_y = bys - 4;
+            oam_meta();
+        }
         hero = (t & 8) ? ST_HERO : ST_HERO2;
         if (cam_y < 200) {
-            draw_char(196, 144 - cam_y, hero, FR_STAND, 0, 0);
-            spr_x = 210; spr_y = 144 - 8 - cam_y; spr_ptr = ms_ball0; spr_attr = 3; oam_meta();
+            draw_char(196, 144 - cam_y, hero, fr, 0, 0);
+            if (stage != 3 || k < 22) {
+                spr_x = 210; spr_y = 144 - 8 - cam_y; spr_ptr = ms_ball0; spr_attr = 3; oam_meta();
+            }
         }
         wait_frame();
     }
@@ -416,9 +461,8 @@ void select_screen(void)
             if (npick[team] >= 3 && team == 1 && !players2) continue;
             q = slot_x[cur[team]] - 8 + (team << 3);
             if ((t & 16) || npick[team] >= 3) {
-                spr_char(q, slot_y[cur[team]] - 46, team ? '2' : '1', team);
-                spr_char(q, slot_y[cur[team]] - 38, 0, team);
-                spr_x = q + 4; spr_y = slot_y[cur[team]] - 38; spr_ptr = ms_arrow; spr_attr = team; oam_meta();
+                spr_char(q, slot_y[cur[team]] - 51, team ? '2' : '1', team);   /* kept clear of the head rows */
+                spr_x = q + 4; spr_y = slot_y[cur[team]] - 43; spr_ptr = ms_arrow; spr_attr = team; oam_meta();
             }
         }
         wait_frame();
@@ -909,10 +953,6 @@ void goal_scene(unsigned char team)
             if (bys > 206) bys = 206;
         }
         spr_x = bxs; spr_y = bys; spr_ptr = ms_bigball; spr_attr = 3; oam_meta();
-        if (t >= 22 && t < 40) {
-            spr_x = bxs - 14 + (t & 2); spr_y = bys - 16; spr_ptr = ms_star; spr_attr = 3; oam_meta();
-            spr_x = bxs + 10 - (t & 2); spr_y = bys + 2; spr_ptr = ms_star; spr_attr = 3; oam_meta();
-        }
         /* scorer + teammates run in and celebrate */
         if (t >= 50) {
             for (q = 0; q < 3; ++q) {
@@ -932,6 +972,10 @@ void goal_scene(unsigned char team)
                 }
                 draw_char(x, sy, pstyle[e], fr, view, team);
             }
+        }
+        if (t >= 22 && t < 40) {
+            spr_x = bxs - 14 + (t & 2); spr_y = bys - 16; spr_ptr = ms_star; spr_attr = 3; oam_meta();
+            spr_x = bxs + 10 - (t & 2); spr_y = bys + 2; spr_ptr = ms_star; spr_attr = 3; oam_meta();
         }
         wait_frame();
         if (t > 60 && (padnew[0] & PAD_START)) break;
@@ -1334,6 +1378,7 @@ void main(void)
 {
     unsigned char w;
     spr_alt = 3;
+    depth_init();
     ppu_mask_v = 0x1E;
     while (1) {
         prg_bank(1);

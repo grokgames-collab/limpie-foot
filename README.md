@@ -4,9 +4,11 @@ A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNE
 
 **Play in the browser:** https://grokgames-collab.github.io/limpie-foot/
 
-**Downloads (v1.3):**
-- [limpie_foot.nes](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.3/limpie_foot.nes): play it in any NES emulator (FCEUX, Mesen, Nestopia…) or on a flash cart
-- [limpie_foot.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.3/limpie_foot.html): one offline file. Open it in a browser and play (the ROM is embedded byte-for-byte)
+**Downloads (v1.4):**
+- [limpie_foot.nes](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.4/limpie_foot.nes): play it in any NES emulator (FCEUX, Mesen, Nestopia…) or on a flash cart
+- [limpie_foot.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v1.4/limpie_foot.html): one offline file. Open it in a browser and play (the ROM is embedded byte-for-byte)
+
+![title intro](screenshots/title_kick_sequence.png)
 
 ![title](screenshots/03_title_logo.png) ![select](screenshots/07_select_done.png) ![gameplay](screenshots/10_play_dribble.png) ![goal](screenshots/20_goal_scene.png)
 
@@ -51,12 +53,25 @@ Requires cc65, Python 3 (numpy, Pillow) and espeak-ng. Run `src/build.sh` to pro
 The HTML uses the [jsnes](https://github.com/bfirsh/jsnes) emulator (Apache-2.0) with the FCEUX default NES palette.
 
 ## Changes
+- **v1.4:**
+  - Sound:
+    - Music, SFX and voice requests are now queued and handled inside the NMI, so the engine updates exactly once per frame.
+    - The browser version locks the emulator to the audio clock with a prebuffered AudioWorklet: no stutter or slowdown on 60/120/144 Hz screens or slow phones.
+    - The AudioWorklet now also works when the HTML file is opened locally.
+  - No more missing pixels:
+    - Head and body sprites never share a scanline.
+    - A sprite page is shown only once it is finished (no half-built frames on lag frames).
+    - Players are drawn front-to-back, and the order rotates only when more than 8 sprites share a line.
+    - The HUD is split (score top-left, clock bottom-right) and drawn last.
+    - Select-screen cursors no longer overlap the portraits.
+  - Hair: Mark and Jaimie are golden blonde; everyone else has black hair with a white shine.
+  - Title: the hero on the roof kicks the ball at the camera; it grows 8 → 16 → 32 → 48 px, the screen flashes and the logo appears.
 - **v1.3:**
   - Proper kits: team-coloured jersey with a black waistband, then **white shorts**, two 3px legs with a gap, skin knees, white socks and black cleats, in every view and frame.
   - How it works: the body is now 16x16, and its bottom tiles use a separate sprite palette from the jersey tiles.
   - Keepers swap the two palettes, so they wear a white jersey with shorts in their team colour.
   - The dribbled ball keeps a 1–3px gap in front of the feet in every direction.
-  - Mark is now pale blonde: the yellow sprite colour was used for the white shorts.
+  - Mark was pale blonde in this version (fixed in v1.4).
 - **v1.2:**
   - 2v2, with the 3rd pick as the goalie.
   - New players with shorts and separate legs.

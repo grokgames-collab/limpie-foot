@@ -2,7 +2,9 @@ const h = require('./harness.cjs');
 const { run, tap, shot, until, G, gs, poke, peek, peek16, saveWav } = h;
 h.setRec(true); run(30); shot('01_title_pan_start');
 run(150); shot('02_title_pan_mid');
-until(() => false, 140); shot('03_title_logo'); saveWav('title_music');
+until(() => h.peek16('_cam_y') === 0, 300); const kick0 = h.frame; shot('03a_title_roof');
+for (const [k, n] of [[16, 'b_windup'], [24, 'c_kick'], [36, 'd_ball16'], [48, 'e_ball32'], [62, 'f_ball48'], [71, 'g_flash']]) { run(k - (h.frame - kick0)); shot('03' + n); }
+run(30); shot('03_title_logo'); run(200); saveWav('title_music');
 tap('START'); run(20); shot('04_title_press_start');
 until(() => h.peek('_cam_y') === 0, 300); run(20);
 tap('START'); run(20); shot('04b_title_menu');

@@ -128,7 +128,7 @@ const ctx2d = canvas.getContext('2d');
 const img = ctx2d.createImageData(256, 240);
 const buf32 = new Uint32Array(img.data.buffer);
 let audioCtx = null, node = null;
-const AB = new Float32Array(16384); let abR = 0, abW = 0;
+const AB = new Float32Array(32768); let abR = 0, abW = 0;
 function abCount() { return (abW - abR + AB.length) % AB.length; }
 let nes = null, running = false, paused = false;
 
@@ -138,7 +138,8 @@ function makeNES(sampleRate) {
     onAudioSample: (l, r) => {
       const v = (l + r) * 0.5;
       if (audioMode === 'worklet') { if (chunkN < chunk.length) chunk[chunkN++] = v; }
-      else { AB[abW] = v; abW = (abW + 1) % AB.length; if (abCount() > 4096) abR = (abR + 1) % AB.length; }
+      else { AB[abW] = v; abW = (abW + 1) % AB.length; if (abCount() > 24000) abR = (abR + 1) % AB.length; }
+      produced++;
     },
     sampleRate: sampleRate || 44100, emulateSound: !!sampleRate,
   });
@@ -155,14 +156,26 @@ function applyPalette() {
 // then resumed on EVERY user gesture until it is actually running (iOS needs touchend/click; a gamepad
 // press is not a user activation, so a game started from a pad stays silent until a tap/key).
 let audioMode = 'none', gainNode = null, analyser = null, muted = false, silentEl = null;
-const chunk = new Float32Array(4096); let chunkN = 0;
+const chunk = new Float32Array(8192); let chunkN = 0;
+// audio-clock pacing state: the emulator runs exactly as fast as the sound card consumes samples
+let produced = 0, wkBuf = 0, wkAt = 0, wkPosted = 0, underruns = 0, framesRun = 0, fpsT0 = 0, fps = 0;
 const WORKLET_SRC = `class NesOut extends AudioWorkletProcessor {
-  constructor() { super(); this.b = new Float32Array(16384); this.r = 0; this.w = 0; this.last = 0;
-    this.port.onmessage = e => { const d = e.data; for (let i = 0; i < d.length; i++) { this.b[this.w] = d[i]; this.w = (this.w + 1) & 16383;
-      if (((this.w - this.r) & 16383) > 7000) this.r = (this.r + 1) & 16383; } }; }
+  constructor() { super(); this.N = 32768; this.b = new Float32Array(this.N); this.r = 0; this.w = 0; this.last = 0;
+    this.pre = 2048; this.fill = true; this.under = 0; this.n = 0;
+    this.port.onmessage = e => { const d = e.data; if (d.cfg) { this.pre = d.cfg; return; }
+      for (let i = 0; i < d.length; i++) { this.b[this.w] = d[i]; this.w = (this.w + 1) % this.N; }
+      if (this.count() > 24000) this.r = (this.w - 4096 + this.N) % this.N; };   // way too far ahead (tab was frozen): jump close to live
+  }
+  count() { return (this.w - this.r + this.N) % this.N; }
   process(inputs, outputs) { const out = outputs[0]; const o = out[0];
-    for (let i = 0; i < o.length; i++) { if (this.r !== this.w) { this.last = this.b[this.r]; this.r = (this.r + 1) & 16383; } else this.last *= 0.995; o[i] = this.last; }
-    for (let c = 1; c < out.length; c++) out[c].set(o); return true; } }
+    if (this.fill && this.count() >= this.pre) this.fill = false;              // prefill before playing: no stutter at start
+    for (let i = 0; i < o.length; i++) {
+      if (!this.fill && this.r !== this.w) { this.last = this.b[this.r]; this.r = (this.r + 1) % this.N; }
+      else { if (!this.fill) { this.fill = true; this.under++; } this.last *= 0.995; }
+      o[i] = this.last; }
+    for (let c = 1; c < out.length; c++) out[c].set(o);
+    if ((++this.n & 15) === 0) this.port.postMessage({ buf: this.count(), under: this.under });
+    return true; } }
 registerProcessor('nes-out', NesOut);`;
 const SILENT_WAV = 'data:audio/wav;base64,@SILENT@';
 function createAudio() {
@@ -175,25 +188,35 @@ function createAudio() {
   analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048;
   gainNode.connect(analyser); analyser.connect(audioCtx.destination);
   startScriptProcessor();               // works immediately; upgraded to an AudioWorklet below if available
-  if (audioCtx.audioWorklet && window.Blob && window.URL) {
-    const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
-    audioCtx.audioWorklet.addModule(url).then(() => {
+  if (audioCtx.audioWorklet) {
+    // Blob URL first; file:// pages (opaque origin) may refuse it, so try a data: URL next, else keep ScriptProcessor
+    const urls = [];
+    try { urls.push(URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }))); } catch (e) {}
+    urls.push('data:application/javascript;base64,' + btoa(WORKLET_SRC));
+    const tryLoad = k => {
+      if (k >= urls.length) { console.warn('AudioWorklet unavailable, using ScriptProcessor'); return; }
+      audioCtx.audioWorklet.addModule(urls[k]).then(() => {
+
       const wn = new AudioWorkletNode(audioCtx, 'nes-out', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       wn.connect(gainNode);
+      wn.port.onmessage = e => { wkBuf = e.data.buf; underruns = e.data.under; wkAt = performance.now(); wkPosted = 0; };
+      wn.port.postMessage({ cfg: TARGET_WK - 800 }); wkAt = performance.now(); wkBuf = 0; wkPosted = 0;
       if (node) { try { node.disconnect(); } catch (e) {} node.onaudioprocess = null; node = null; }
       node = wn; audioMode = 'worklet'; chunkN = 0;
-    }).catch(e => console.warn('AudioWorklet unavailable, using ScriptProcessor', e));
+      }).catch(() => tryLoad(k + 1));
+    };
+    tryLoad(0);
   }
   return audioCtx.sampleRate;
 }
 function startScriptProcessor() {
-  const sp = audioCtx.createScriptProcessor(2048, 1, 1);   // 1 input channel: WebKit skips onaudioprocess with 0 inputs
+  const sp = audioCtx.createScriptProcessor(4096, 1, 1);   // 1 input channel: WebKit skips onaudioprocess with 0 inputs
   let last = 0;
   sp.onaudioprocess = e => {
     const out = e.outputBuffer.getChannelData(0);
     for (let i = 0; i < out.length; i++) {
       if (abR !== abW && !paused) { last = AB[abR]; abR = (abR + 1) % AB.length; }
-      else last *= 0.98;
+      else { last *= 0.98; if (i === 0 && running && !paused) underruns++; }
       out[i] = last;
     }
   };
@@ -201,7 +224,7 @@ function startScriptProcessor() {
   node = sp; audioMode = 'script';
 }
 function flushAudio() {
-  if (audioMode === 'worklet' && chunkN) { node.port.postMessage(chunk.slice(0, chunkN)); chunkN = 0; }
+  if (audioMode === 'worklet' && chunkN) { node.port.postMessage(chunk.slice(0, chunkN)); wkPosted += chunkN; produced += chunkN; chunkN = 0; }
 }
 function unlockAudio() {
   if (!audioCtx) return;
@@ -225,7 +248,7 @@ for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedo
 window.__audioDebug = () => {
   let rms = 0;
   if (analyser) { const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); for (const v of d) rms += v * v; rms = Math.sqrt(rms / d.length); }
-  return { state: audioCtx ? audioCtx.state : 'none', rate: audioCtx ? audioCtx.sampleRate : 0, mode: audioMode, muted, rms };
+  return { state: audioCtx ? audioCtx.state : 'none', rate: audioCtx ? audioCtx.sampleRate : 0, mode: audioMode, muted, rms, buffered: Math.round(audioBuffered()), underruns, fps, pacing: audioPaced() ? 'audio' : 'time' };
 };
 
 // ---------------------------------------------------------------- input
@@ -374,16 +397,33 @@ window.addEventListener('resize', layout); window.addEventListener('orientationc
 layout();
 
 let lastT = 0, acc = 0; const FRAME_MS = 1000 / 60.0988;
+// Sample-accurate pacing: when sound is running, run NES frames only while the audio queue is below its
+// target (about 3 frames), so the game is locked to the audio clock (60.1 fps on 60/120/144 Hz screens,
+// no underruns from rAF jitter). Without running audio, fall back to wall-clock pacing.
+const TARGET_WK = 3200, TARGET_SP = 6144;
+function audioPaced() { return audioCtx && audioCtx.state === 'running' && (audioMode === 'worklet' || audioMode === 'script'); }
+function audioBuffered() {
+  if (audioMode === 'script') return abCount();
+  if (audioMode === 'worklet') return wkBuf + wkPosted + chunkN - (performance.now() - wkAt) * (audioCtx ? audioCtx.sampleRate : 48000) / 1000;
+  return 0;
+}
 function loop(t) {
   requestAnimationFrame(loop);
   pollGamepads(); syncButtons();
   if (!running || paused) { lastT = t; return; }
   let dt = t - lastT; lastT = t; if (dt > 100) dt = FRAME_MS;
-  acc += dt;
   let n = 0;
-  while (acc >= FRAME_MS && n < 4) { nes.frame(); acc -= FRAME_MS; n++; }
-  if (audioMode === 'script' && abCount() < 1200 && n === 0) { nes.frame(); n = 1; }
-  flushAudio();
+  if (audioPaced()) {
+    const target = audioMode === 'worklet' ? TARGET_WK : TARGET_SP;
+    acc = 0;
+    while (audioBuffered() < target && n < 5) { nes.frame(); n++; flushAudio(); }
+  } else {
+    acc += dt;
+    while (acc >= FRAME_MS && n < 4) { nes.frame(); acc -= FRAME_MS; n++; }
+    flushAudio();
+  }
+  framesRun += n;
+  if (t - fpsT0 >= 1000) { fps = Math.round(framesRun * 1000 / (t - fpsT0)); framesRun = 0; fpsT0 = t; }
   if (n) ctx2d.putImageData(img, 0, 0);
 }
 function begin() {

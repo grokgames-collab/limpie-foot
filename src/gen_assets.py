@@ -295,6 +295,19 @@ def meta_from_art(name, a, ox, oy, pal=0, flip=False):
     meta_src[name] = ent
 
 HEAD_VIEWS = ['front','back','sidel','sider']
+BLONDE = {'mark', 'jaimie'}
+def black_hair(a, view):
+    """hair (colour 3) -> black, with a short white shine on the upper crown so it reads on dark backgrounds"""
+    a = a.copy()
+    hair = (a == 3)
+    a[hair] = 1
+    xs = range(4, 8) if view in ('front', 'back') else range(9, 13)
+    for x in xs:
+        col = np.nonzero(hair[:, x])[0]
+        if len(col) >= 3:
+            y = col[0] + 1
+            if hair[y, x]: a[y, x] = 3
+    return a
 for si, st in enumerate(STYLES):
     for vi, v in enumerate(HEAD_VIEWS):
         if st.startswith('hero'):
@@ -302,17 +315,10 @@ for si, st in enumerate(STYLES):
         else:
             a = make_head(st, 'side' if v.startswith('side') else v)
         nm = 'h_%s_%s' % (st, v)
-        if st == 'mark':
-            hair = np.where(a == 3, 3, 0).astype(a.dtype)
-            # blonde on a black/skin/white palette: white hair with a skin-tone checker on the lower locks
-            yy, xx = np.indices(hair.shape)
-            hair[(hair == 3) & ((xx + yy) % 2 == 0) & (yy >= 2)] = 2
-            face = np.where(a == 3, 0, a).astype(a.dtype)
-            meta_from_art(nm + '_hair', hair, -8, 0, 3, flip=(v == 'sider'))
-            meta_from_art(nm, face, -8, 0, 2, flip=(v == 'sider'))
-            meta_src[nm] = meta_src.pop(nm + '_hair') + meta_src[nm]
+        if st in BLONDE:
+            meta_from_art(nm, a, -8, 0, 2, flip=(v == 'sider'))      # palette 2: black / skin / gold
         else:
-            meta_from_art(nm, a, -8, 0, 2, flip=(v == 'sider'))
+            meta_from_art(nm, black_hair(a, v), -8, 0, 3, flip=(v == 'sider'))   # palette 3: black / skin / white shine
 def meta_body(name, a, altm, jm, flip):
     ent = []
     for r in range(2):
@@ -350,6 +356,33 @@ BIGBALL_J = [".....KKKKKK.....","...KKJJJJJJKK...","..KJSJJKKJJJJK..",".KJSJJKKK
  ".KJJKKKKKKKKJJK.",".KJJJKKKKKKJJJK.","..KJJJJJJJJJJK..","...KKJJJJJJKK...",".....KKKKKK....."]
 BIGBALL = [r.replace('S', 'J') for r in BIGBALL_J]   # white = colour 3 of sprite palette 3
 meta_from_art('bigball', parse_art(BIGBALL), -8, -8, 0)
+def big_ball_meta(name, R):
+    n = 2 * R; img = np.zeros((n, n), np.uint8)
+    for y in range(n):
+        for x in range(n):
+            dx = abs(x - (R - 0.5)); dy = abs(y - (R - 0.5)); d = (dx*dx + dy*dy) ** 0.5
+            if d > R - 0.5: continue
+            v = 3
+            if d > R - 1.6 - R / 24.0: v = 1
+            elif dx * 0.95 + dy < R * 0.30: v = 1                                       # centre patch
+            elif ((dx - R*0.58)**2 + (dy - R*0.58)**2) ** 0.5 < R * 0.19: v = 1          # diagonal patches
+            elif ((dx)**2 + (dy - R*0.86)**2) ** 0.5 < R * 0.17: v = 1                  # top/bottom patches
+            elif ((dx - R*0.86)**2 + (dy)**2) ** 0.5 < R * 0.17: v = 1                  # side patches
+            elif abs(dx - dy * 0.0) < 0.6 and R*0.30 < dy < R*0.70: v = 1                # seams
+            elif abs(dy) < 0.6 and R*0.30 < dx < R*0.70: v = 1
+            img[y, x] = v
+    q = img[:R, :R]; ent = []
+    for r in range(R // 8):
+        for c in range(R // 8):
+            t = q[r*8:r*8+8, c*8:c*8+8]
+            if not t.any(): continue
+            tid = SPR.add(t)
+            x0 = -R + c*8; y0 = -R + r*8
+            ent.append((x0, y0, tid, 0)); ent.append((-x0 - 8, y0, tid, 0x40))
+            ent.append((x0, -y0 - 8, tid, 0x80)); ent.append((-x0 - 8, -y0 - 8, tid, 0xC0))
+    meta_src[name] = ent
+big_ball_meta('ball32', 16)
+big_ball_meta('ball48', 24)
 # power bar levels 1..8
 BAR = []
 for lv in range(1, 9):
@@ -599,7 +632,7 @@ NT['bridge'] = screen_to_nt(banks[2], img, pm)[0]
 print('bank2 tiles', banks[2].count(), 'bank3', banks[3].count(), file=sys.stderr)
 
 # ---------- palettes (32 bytes each)
-SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x07, 0x0F,0x0F,0x38,0x30]   # SP3: black/light skin+blonde/white (shorts, ball, ref, GK jersey)
+SPRPAL = [0x0F,0x0F,0x37,0x16, 0x0F,0x0F,0x37,0x12, 0x0F,0x0F,0x37,0x28, 0x0F,0x0F,0x37,0x30]   # SP3: black/light skin+blonde/white (shorts, ball, ref, GK jersey)
 def P(bg): 
     b = []
     for p in bg: b += p
@@ -832,7 +865,7 @@ S.append(bytes_line([BODY_HEAD.get(bn if bn in BODY_HEAD else bn[1:], (0, 0))[1]
 H.append('extern const signed char frame_hdx[]; extern const signed char frame_hdy[];')
 S.append('.export _style_pal'); S.append('_style_pal:'); S.append(bytes_line(STYLE_PAL))
 H.append('extern const unsigned char style_pal[];')
-for k in list(SMALL.keys()) + ['cloud', 'splash0', 'splash1', 'bigball']:
+for k in list(SMALL.keys()) + ['cloud', 'splash0', 'splash1', 'bigball', 'ball32', 'ball48']:
     S.append('.export _ms_%s' % k); S.append('_ms_%s = ms_%s' % (k, ('s_' + k) if k in SMALL else k))
     H.append('extern const unsigned char ms_%s[];' % k)
 S.append('.export _bar_tiles'); S.append('_bar_tiles:'); S.append(bytes_line(BAR))

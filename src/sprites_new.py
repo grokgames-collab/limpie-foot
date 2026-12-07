@@ -150,7 +150,7 @@ HAIR = {
 ".HH..........HH.",
 ],
 }
-HAIR_BLACK = {'bryan', 'jaimie', 'ref', 'hero'}
+HAIR_BLACK = set()   # hair is always colour 3 here; gen_assets turns it black (+shine) or golden blonde
 BACK_DEPTH = {'mike': 11, 'bryan': 11, 'nate': 9, 'mark': 11, 'jaimie': 12, 'chris': 10,
               'michelle': 15, 'goalie': 10, 'ref': 0, 'hero': 11}
 
@@ -236,13 +236,15 @@ def make_head(style, view, wind=0):
 # rows 8-15 = leg tiles drawn with the ALT palette (K outline, S skin, W shorts/socks = white).
 # Goalies swap the two palettes: white jersey on top, team-colour shorts below.
 # A tile may hold J or W but never both (checked in gen_assets).
-TORSO_F = ["................","................",
-           "....KKJJJJKK....",
+# torso tiles fill all 8 rows (no empty rows) so head tiles and body tiles never share a scanline
+TORSO_F = ["....KKJJJJKK....",
            "..KKJJJJJJJJKK..",
+           ".KJJKJJJJJJKJJK.",
            ".KJJKJJJJJJKJJK.",
            ".KSKJJJJJJJJKSK.",
            ".KSKJJJJJJJJKSK.",
-           ".KKKKKKKKKKKKKK."]
+           ".KKKJJJJJJJJKKK.",
+           "...KKKKKKKKKK..."]
 LEGS_F = ["...KWWWWWWWWK...",
           "..KWWWWWWWWWWK..",
           "..KWWWWKKWWWWK..",
@@ -260,15 +262,16 @@ LEGS_R1 = ["...KWWWWWWWWK...",
            "..KWWWK.........",
            ".KKKKKK........."]
 LEGS_R2 = [r[::-1] for r in LEGS_R1]
-TORSO_R1 = TORSO_F[:5] + [".KSKJJJJJJJJKKK.", ".KSKJJJJJJJJKSK.", ".KKKKKKKKKKKKSK."]
+TORSO_R1 = TORSO_F[:4] + [".KSKJJJJJJJJKKK.", ".KSKJJJJJJJJKSK.", ".KKKJJJJJJJJKSK.", "...KKKKKKKKKKSK."]
 TORSO_R2 = [r[::-1] for r in TORSO_R1]
 # side view (facing left)
-TORSO_S = ["................","................",
-           ".....KKJJJK.....",
+TORSO_S = [".....KKJJJK.....",
+           "....KJJJJJJK....",
            "....KJJJJJJK....",
            "....KJKKJJJK....",
            "....KJSSKJJK....",
            "....KJSSKJJK....",
+           "....KJKKJJJK....",
            "....KKKKKKKK...."]
 TORSO_SR1 = TORSO_S[:4] + ["...KSSKJJJJK....", "...KKKJJJJJK....", "....KJJJJJJK....", "....KKKKKKKK...."]
 TORSO_SR2 = TORSO_S[:4] + ["....KJJJJKSSK...", "....KJJJJKKKK...", "....KJJJJJJK....", "....KKKKKKKK...."]
@@ -305,14 +308,14 @@ LEGS_KICK = ["....KWWWWWWK....",
              ".......KWWWK....",
              "......KKKKKK...."]
 TORSO_KICK = TORSO_S[:4] + ["....KJJJJJJJSSK.", "....KJJJJJJJKKK.", "....KJJJJJJK....", "....KKKKKKKK...."]
-TORSO_CELEB = ["KSK..........KSK",
-               "KSK..........KSK",
-               "KJJK.KKJJKK.KJJK",
-               ".KJJKJJJJJJKJJK.",
-               "..KKJJJJJJJJKK..",
+TORSO_CELEB = ["KK..KKJJJJKK..KK",
+               "KSK.KJJJJJJK.KSK",
+               ".KSKJJJJJJJJKSK.",
+               "..KJJJJJJJJJJK..",
                "...KJJJJJJJJK...",
                "...KJJJJJJJJK...",
-               "..KKKKKKKKKKKK.."]
+               "...KJJJJJJJJK...",
+               "...KKKKKKKKKK..."]
 # slide (facing left): legs tiles = left half, torso tiles = right half
 SLIDE = ["................",
          "................",
@@ -386,5 +389,5 @@ BODY = {
 'celeb': TORSO_CELEB + LEGS_F,
 'dive':  DIVE,
 }
-BODY_HEAD = {'stand':(0,0),'run1':(0,1),'run2':(0,1),'sstand':(0,0),'srun1':(0,1),'srun2':(0,1),
-             'kick':(1,0),'slide':(4,0),'fall':(15,13),'sit':(0,1),'celeb':(0,0),'dive':(-12,14)}
+BODY_HEAD = {'stand':(0,0),'run1':(0,0),'run2':(0,0),'sstand':(0,0),'srun1':(0,0),'srun2':(0,0),   # hdy 0: head and body tiles never share a line
+             'kick':(1,0),'slide':(4,2),'fall':(15,15),'sit':(0,0),'celeb':(0,0),'dive':(-12,16)}
