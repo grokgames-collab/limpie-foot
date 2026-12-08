@@ -2,11 +2,19 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
-## NEW: Limpie Foot HD v3.1 (phone performance update)
+## NEW: Limpie Foot HD v3.2 (PHONE mode)
+
+A new **PHONE** graphics mode for mid-range Android phones such as the Moto G Stylus 2022 (Snapdragon 680 / Adreno 610). It renders at full native resolution (up to 2x device pixels, never below 1.5x) and gets its speed by making each pixel cheap rather than by lowering the resolution. The court and ground have their sunlight, shadows and ambient occlusion baked into textures at each kickoff. Buildings, trees and props are lit per vertex. The sky is pre-rendered into a cube map. The chain-link fence is a mip-mapped texture, and the river uses a two-texture shader. Players keep their full detail but use a cheap shader with a faked highlight and rim light, plus soft blob shadows. There is no post-processing pass. The HUD only touches the page when a value changes. Phones (and software-rendered browsers) now start in PHONE mode automatically. Options > Graphics offers AUTO / PHONE / LOW / MEDIUM / HIGH. The FPS COUNTER option now shows a diagnostic overlay with FPS, CPU ms, GPU ms (where the browser supports GPU timers), draw calls, triangles, render size, DPR, tier and GPU name. Gameplay and characters are unchanged.
+
+**Play HD v3.2 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD v3.2 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.2-hd/limpie_foot_hd.html)
+**Previous HD v3.1 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v31/ ([v3.1 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.1-hd/limpie_foot_hd.html))
+
+## Limpie Foot HD v3.1 (phone performance update)
 
 Built to run smoothly on mid-range Android phones such as the Moto G Stylus 2022 (Snapdragon 680 / Adreno 610). Phones now start on Low or Medium automatically, based on the browser, touch screen, CPU cores, memory and GPU name. Render resolution on phones is capped at 1.0x–1.25x. On a 6x-throttled emulated phone, the scene went from 5.4M triangles and 158 draw calls to about 0.2M triangles and 80 draw calls. Low/Medium bake the court into a texture, use lighter trees, skip grass, use cheaper sky and water noise, use a single-pass (or no) post chain, use fewer and smaller shadows, and use cheaper audio panning. Per-frame garbage was removed. Adaptive quality reacts faster and can go further. Shaders are precompiled before kickoff. Options has a new FPS COUNTER toggle. Also: lighter dusk haze, and players that look less like mannequins: sloped shoulders, bent elbows and a natural arm swing, idle weight shifts, blinking, eyes that glance around, moving brows, and faces for effort, shouting, smiling and sadness. The stray steel "rods" along the middle of the court (mis-rotated fence rails) are fixed. Nothing was removed.
 
-**Play HD v3.1 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Play HD v3.1 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd-v31/
 **Download HD v3.1 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.1-hd/limpie_foot_hd.html)
 **Previous HD v3.0 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v3/ ([v3.0 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.0-hd/limpie_foot_hd.html))
 
