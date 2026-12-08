@@ -2,12 +2,20 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
-## NEW: Limpie Foot HD v3.0
+## NEW: Limpie Foot HD v3.1 (phone performance update)
+
+Built to run smoothly on mid-range Android phones such as the Moto G Stylus 2022 (Snapdragon 680 / Adreno 610). Phones now start on Low or Medium automatically, based on the browser, touch screen, CPU cores, memory and GPU name. Render resolution on phones is capped at 1.0x–1.25x. On a 6x-throttled emulated phone, the scene went from 5.4M triangles and 158 draw calls to about 0.2M triangles and 80 draw calls. Low/Medium bake the court into a texture, use lighter trees, skip grass, use cheaper sky and water noise, use a single-pass (or no) post chain, use fewer and smaller shadows, and use cheaper audio panning. Per-frame garbage was removed. Adaptive quality reacts faster and can go further. Shaders are precompiled before kickoff. Options has a new FPS COUNTER toggle. Also: lighter dusk haze, and players that look less like mannequins: sloped shoulders, bent elbows and a natural arm swing, idle weight shifts, blinking, eyes that glance around, moving brows, and faces for effort, shouting, smiling and sadness. The stray steel "rods" along the middle of the court (mis-rotated fence rails) are fixed. Nothing was removed.
+
+**Play HD v3.1 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD v3.1 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.1-hd/limpie_foot_hd.html)
+**Previous HD v3.0 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v3/ ([v3.0 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.0-hd/limpie_foot_hd.html))
+
+## Limpie Foot HD v3.0
 
 A big graphics and sound upgrade over HD v2. Players are sculpted from signed-distance-field math into skinned, physically shaded people: fair skin, real hairstyles, eyes that blink and follow the ball, and leg IK. The tennis-court complex is twice as long and twice as wide, and a dynamic-zoom broadcast camera follows the play. The sky is a Rayleigh/Mie scattering model that runs from day to night. On top of that: image-based lighting, soft shadows, ambient occlusion (GTAO), light shafts, wind-blown instanced grass and trees, a chain-link fence anti-aliased in the shader, a river of Gerstner waves, and AgX tone mapping. Effects: SMAA/FXAA anti-aliasing, lens flare and bloom. Sound: positional (HRTF) audio with convolution reverb, foley kicks and modal fence rattles, a mastered synthesized score, and a small-town ambience in place of the crowd. The new announcer says "Lim-pee Foot". Easy mode is now actually easy, and passes reach your teammate unless someone cuts them out. Graphics quality is set in Options: Auto, High, Medium or Low.
 
-**Play HD v3 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
-**Download HD v3 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.0-hd/limpie_foot_hd.html)
+**Play HD v3.0 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd-v3/
+**Download HD v3.0:** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.0-hd/limpie_foot_hd.html)
 **Previous HD v2.0 (toon look) is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v2/ ([v2.0 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v2.0-hd/limpie_foot_hd.html))
 
 ## Limpie Foot HD v2.0
