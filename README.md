@@ -2,11 +2,19 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
-## NEW: Limpie Foot HD v3.2 (PHONE mode)
+## NEW: Limpie Foot HD v4.0 (2.5D sprites, blazing fast)
+
+Complete graphics overhaul: pre-rendered 2.5D court, town and sky backgrounds plus hand-drawn 2D sprite characters, all drawn by one tiny batched WebGL renderer (no 3D engine at runtime). It keeps the camera pans and zooms, the depth and the ball arc, plus every v3 feature: gameplay, brawls, shootouts, the bridge dive, the announcer and music.
+
+**Play HD v4.0 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD v4.0 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v4.0-hd/limpie_foot_hd.html)
+**Previous HD v3.2 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v32/ ([v3.2 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.2-hd/limpie_foot_hd.html))
+
+## Limpie Foot HD v3.2 (PHONE mode)
 
 A new **PHONE** graphics mode for mid-range Android phones such as the Moto G Stylus 2022 (Snapdragon 680 / Adreno 610). It renders at full native resolution (up to 2x device pixels, never below 1.5x) and gets its speed by making each pixel cheap rather than by lowering the resolution. The court and ground have their sunlight, shadows and ambient occlusion baked into textures at each kickoff. Buildings, trees and props are lit per vertex. The sky is pre-rendered into a cube map. The chain-link fence is a mip-mapped texture, and the river uses a two-texture shader. Players keep their full detail but use a cheap shader with a faked highlight and rim light, plus soft blob shadows. There is no post-processing pass. The HUD only touches the page when a value changes. Phones (and software-rendered browsers) now start in PHONE mode automatically. Options > Graphics offers AUTO / PHONE / LOW / MEDIUM / HIGH. The FPS COUNTER option now shows a diagnostic overlay with FPS, CPU ms, GPU ms (where the browser supports GPU timers), draw calls, triangles, render size, DPR, tier and GPU name. Gameplay and characters are unchanged.
 
-**Play HD v3.2 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Play HD v3.2 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd-v32/
 **Download HD v3.2 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.2-hd/limpie_foot_hd.html)
 **Previous HD v3.1 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v31/ ([v3.1 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.1-hd/limpie_foot_hd.html))
 
