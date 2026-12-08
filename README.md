@@ -2,11 +2,19 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
-## NEW: Limpie Foot HD (v2.0)
+## NEW: Limpie Foot HD v3.0
+
+A big graphics and sound upgrade over HD v2. Players are sculpted from signed-distance-field math into skinned, physically shaded people: fair skin, real hairstyles, eyes that blink and follow the ball, and leg IK. The tennis-court complex is twice as long and twice as wide, and a dynamic-zoom broadcast camera follows the play. The sky is a Rayleigh/Mie scattering model that runs from day to night. On top of that: image-based lighting, soft shadows, ambient occlusion (GTAO), light shafts, wind-blown instanced grass and trees, a chain-link fence anti-aliased in the shader, a river of Gerstner waves, and AgX tone mapping. Effects: SMAA/FXAA anti-aliasing, lens flare and bloom. Sound: positional (HRTF) audio with convolution reverb, foley kicks and modal fence rattles, a mastered synthesized score, and a small-town ambience in place of the crowd. The new announcer says "Lim-pee Foot". Easy mode is now actually easy, and passes reach your teammate unless someone cuts them out. Graphics quality is set in Options: Auto, High, Medium or Low.
+
+**Play HD v3 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD v3 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.0-hd/limpie_foot_hd.html)
+**Previous HD v2.0 (toon look) is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v2/ ([v2.0 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v2.0-hd/limpie_foot_hd.html))
+
+## Limpie Foot HD v2.0
 
 A full 3D remake of the same game: toon-shaded chibi players, a broadcast camera, bloom and depth of field, an autumn Barkhamsted with a church steeple, a river and a steel bridge, day-to-night lighting, a crowd, a synthesized soundtrack and an announcer. Same rules, nothing removed. It runs on phone (touch joystick + A/B) or PC (keyboard or gamepad).
 
-**Play HD in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Play HD v2 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd-v2/
 **Download HD (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v2.0-hd/limpie_foot_hd.html)
 
 ![HD title kick](screenshots/hd/title_kick.gif)
