@@ -2,11 +2,19 @@
 
 A 2-on-2 (plus keepers) chain-link-fence soccer game for the **NES**: a real iNES ROM (MMC1), plus a single-file HTML version that runs that exact ROM in your browser on PC or phone.
 
-## NEW: Limpie Foot HD v4.0 (2.5D sprites, blazing fast)
+## NEW: Limpie Foot HD v5.0 (Neo Geo-style pixel art)
+
+A full pixel-art rebuild in the style of 16-bit arcade soccer games. The game draws into a low-resolution buffer (about 320x224, following your screen shape) that is scaled up by whole numbers with sharp nearest-neighbour pixels. Every player is a hand-cleaned sprite with dark outlines and 4-tone shading: 8 directions, 6-frame runs with a real arm swing, kicks, slides, keeper dives, celebrations, falls and the bridge dive. All 7 characters have their own heads and hair, and team kits swap by palette. The select screen has three-quarter front portraits. The court, fence, painted goals, town, bridge and river, and the title tower are painted pixel backgrounds, and the UI uses a pixel font. Gameplay, controls (keyboard, gamepad and touch), the announcer, music and every scene are carried over from v4.
+
+**Play HD v5.0 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Download HD v5.0 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v5.0-hd/limpie_foot_hd.html)
+**Previous HD v4.0 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v40/ ([v4.0 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v4.0-hd/limpie_foot_hd.html))
+
+## Limpie Foot HD v4.0 (2.5D sprites, blazing fast)
 
 Complete graphics overhaul: pre-rendered 2.5D court, town and sky backgrounds plus hand-drawn 2D sprite characters, all drawn by one tiny batched WebGL renderer (no 3D engine at runtime). It keeps the camera pans and zooms, the depth and the ball arc, plus every v3 feature: gameplay, brawls, shootouts, the bridge dive, the announcer and music.
 
-**Play HD v4.0 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd/
+**Play HD v4.0 in the browser:** https://grokgames-collab.github.io/limpie-foot/hd-v40/
 **Download HD v4.0 (one offline HTML file):** [limpie_foot_hd.html](https://github.com/grokgames-collab/limpie-foot/releases/download/v4.0-hd/limpie_foot_hd.html)
 **Previous HD v3.2 is still playable:** https://grokgames-collab.github.io/limpie-foot/hd-v32/ ([v3.2 download](https://github.com/grokgames-collab/limpie-foot/releases/download/v3.2-hd/limpie_foot_hd.html))
 
